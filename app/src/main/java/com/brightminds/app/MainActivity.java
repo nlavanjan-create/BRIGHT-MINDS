@@ -1,7 +1,6 @@
 
 package com.brightminds.app;
 
-import com.google.firebase.auth.FirebaseAuth;
 import android.app.Activity;
 import android.os.Bundle;
 import android.content.SharedPreferences;
@@ -12,55 +11,76 @@ import android.graphics.Typeface;
 import android.view.View;
 import android.widget.*;
 import android.text.InputType;
-import java.util.Locale;
+
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 
 public class MainActivity extends Activity {
 
-    private FirebaseAuth firebaseAuth;
-    private static final int BLUE=Color.rgb(35,130,220);
-    private static final int NAVY=Color.rgb(20,55,95);
-    private static final int BG=Color.rgb(246,251,255);
-    private static final int PALE=Color.rgb(225,242,255);
-    private static final int MUTED=Color.rgb(90,110,130);
+    private static final int BLUE = Color.rgb(35,130,220);
+    private static final int NAVY = Color.rgb(20,55,95);
+    private static final int BG = Color.rgb(246,251,255);
+    private static final int MUTED = Color.rgb(90,110,130);
 
     private LinearLayout page;
-    private String timeframe="30m";
+    private FirebaseAuth firebaseAuth;
     private SharedPreferences prefs;
-
-    private String kycStatus="Not submitted";
+    private String kycStatus = "Not submitted";
+    private String timeframe = "30m";
 
     @Override
     public void onCreate(Bundle b) {
         super.onCreate(b);
 
         firebaseAuth = FirebaseAuth.getInstance();
-        
-        prefs=getSharedPreferences("bright_minds_data",MODE_PRIVATE);
-        kycStatus=prefs.getString("kyc_status","Not submitted");
-        showHome();
+
+        prefs = getSharedPreferences(
+            "bright_minds_data", MODE_PRIVATE
+        );
+
+        kycStatus = prefs.getString(
+            "kyc_status", "Not submitted"
+        );
+
+        FirebaseUser user = firebaseAuth.getCurrentUser();
+
+        if (user != null) {
+            showHome();
+        } else {
+            showLogin();
+        }
     }
 
-    private TextView label(String s,int size,int color,boolean bold) {
-        TextView t=new TextView(this);
+    private TextView label(
+        String s, int size, int color, boolean bold
+    ) {
+        TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(size);
         t.setTextColor(color);
         t.setPadding(0,7,0,7);
-        if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+
+        if (bold) {
+            t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        }
+
         return t;
     }
 
     private void start(String heading) {
-        LinearLayout root=new LinearLayout(this);
+        LinearLayout root = new LinearLayout(this);
         root.setOrientation(1);
         root.setBackgroundColor(BG);
 
-        LinearLayout header=new LinearLayout(this);
+        LinearLayout header = new LinearLayout(this);
         header.setOrientation(1);
         header.setPadding(20,15,20,13);
         header.setBackgroundColor(Color.WHITE);
 
-        header.addView(label("BRIGHT MINDS",26,BLUE,true));
+        header.addView(label(
+            "BRIGHT MINDS",26,BLUE,true
+        ));
+
         header.addView(label(
             "TRADING ACADEMY  •  LEARN  •  TRADE  •  GROW",
             11,NAVY,true
@@ -68,228 +88,415 @@ public class MainActivity extends Activity {
 
         root.addView(header);
 
-        ScrollView scroll=new ScrollView(this);
-        page=new LinearLayout(this);
+        ScrollView scroll = new ScrollView(this);
+
+        page = new LinearLayout(this);
         page.setOrientation(1);
         page.setPadding(20,16,20,24);
 
         page.addView(label(heading,22,NAVY,true));
+
         scroll.addView(page);
 
-        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        root.addView(
+            scroll,
+            new LinearLayout.LayoutParams(-1,0,1)
+        );
+
         setContentView(root);
     }
 
-    private void btn(String title,Runnable action) {
-        Button b=new Button(this);
+    private void btn(String title, Runnable action) {
+        Button b = new Button(this);
         b.setText(title);
         b.setAllCaps(false);
         b.setTextColor(Color.WHITE);
         b.setTextSize(15);
+
         b.setBackgroundTintList(
             android.content.res.ColorStateList.valueOf(BLUE)
         );
-        b.setOnClickListener(v->action.run());
 
-        LinearLayout.LayoutParams p=
+        b.setOnClickListener(v -> action.run());
+
+        LinearLayout.LayoutParams p =
             new LinearLayout.LayoutParams(-1,-2);
+
         p.setMargins(0,5,0,5);
         page.addView(b,p);
     }
 
-    private void tile(String title,String desc,Runnable action) {
-        LinearLayout box=new LinearLayout(this);
+    private void tile(
+        String title, String desc, Runnable action
+    ) {
+        LinearLayout box = new LinearLayout(this);
         box.setOrientation(1);
         box.setPadding(14,10,14,10);
         box.setBackgroundColor(Color.WHITE);
 
         box.addView(label(title,17,BLUE,true));
         box.addView(label(desc,13,MUTED,false));
-        box.setOnClickListener(v->action.run());
 
-        LinearLayout.LayoutParams p=
+        box.setOnClickListener(v -> action.run());
+
+        LinearLayout.LayoutParams p =
             new LinearLayout.LayoutParams(-1,-2);
+
         p.setMargins(0,5,0,5);
         page.addView(box,p);
+    }
+
+    private EditText makeField(String hint, int type) {
+        EditText e = new EditText(this);
+        e.setSingleLine(true);
+        e.setHint(hint);
+        e.setInputType(type);
+
+        page.addView(
+            e,
+            new LinearLayout.LayoutParams(-1,-2)
+        );
+
+        return e;
     }
 
     private void note(String s) {
         page.addView(label(s,14,Color.DKGRAY,false));
     }
 
-    private EditText makeField(String hint,int type) {
-        EditText e=new EditText(this);
-        e.setSingleLine(true);
-        e.setHint(hint);
-        e.setInputType(type);
-        page.addView(e,new LinearLayout.LayoutParams(-1,-2));
-        return e;
-    }
+    // LOGIN SCREEN
 
-    private void field(String hint,int type) {
-        makeField(hint,type);
-    }
+    private void showLogin() {
+        start("Welcome to BRIGHT MINDS");
 
-    private void homeNav() {
-        btn("⌂  Home",this::showHome);
-        btn("▥  Trading",this::trading);
-        btn("◎  Learning",this::learning);
-        btn("☻  Account",this::member);
-    }
+        note("Login to your account");
 
-    private void showHome() {
-        start("Welcome back");
-
-        ImageView logo=new ImageView(this);
-        int logoId=getResources().getIdentifier(
-            "bright_minds_logo","drawable",getPackageName()
+        EditText email = makeField(
+            "Email address",
+            InputType.TYPE_CLASS_TEXT |
+            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
         );
-        if(logoId!=0) {
-            logo.setImageResource(logoId);
-            logo.setAdjustViewBounds(true);
-            logo.setMaxHeight(220);
-            page.addView(logo);
-        }
 
-        TextView hero=label(
-            "Learn smart. Trade responsibly.",18,NAVY,true
+        EditText password = makeField(
+            "Password",
+            InputType.TYPE_CLASS_TEXT |
+            InputType.TYPE_TEXT_VARIATION_PASSWORD
         );
-        hero.setPadding(0,10,0,14);
-        page.addView(hero);
 
-        tile("Forex Learning","Beginner lessons and risk management",
-            this::learning);
-        tile("Trading Dashboard","Chart preview • 30m / 2H / 4H / 6H",
-            this::trading);
-        tile("Copy Trading","Understand providers and risks",
-            this::copy);
-        tile("My Account","Member profile and learning progress",
-            this::member);
-        tile("KYC Verification","Status: "+kycStatus,this::kyc);
-        tile("Admin Dashboard","KYC review and admin preview",
-            this::admin);
+        btn("Login", () -> {
+            String e = email.getText().toString().trim();
+            String p = password.getText().toString();
 
-        note("DEMO MODE — no real funds, accounts, prices or trades.");
-        note("Forex and CFD trading can cause substantial losses.");
+            if (e.isEmpty() || p.isEmpty()) {
+                toast("Enter email and password");
+                return;
+            }
 
-        homeNav();
-    }
-
-    private void auth() {
-        start("Create account / Login");
-        note("Demo form only. Do not enter a real password.");
-
-        field("Full name (demo)",
-            InputType.TYPE_CLASS_TEXT |
-            InputType.TYPE_TEXT_VARIATION_PERSON_NAME);
-        field("Email address (demo)",
-            InputType.TYPE_CLASS_TEXT |
-            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        field("Mobile number (demo)",InputType.TYPE_CLASS_PHONE);
-        field("Password (demo only)",
-            InputType.TYPE_CLASS_TEXT |
-            InputType.TYPE_TEXT_VARIATION_PASSWORD);
-
-        btn("Continue (demo)",()->{
-            start("Verification preview");
-            note("No OTP is sent or verified.");
-            btn("Back to Login",this::auth);
-            btn("Home",this::showHome);
+            firebaseAuth.signInWithEmailAndPassword(e,p)
+                .addOnCompleteListener(this, task -> {
+                    if (task.isSuccessful()) {
+                        toast("Login Successful!");
+                        showHome();
+                    } else {
+                        toast("Login Failed: " +
+                            task.getException().getMessage());
+                    }
+                });
         });
 
-        btn("Back Home",this::showHome);
+        btn("Create New Account", this::showRegister);
+
+        btn("Forgot Password?", () -> showForgotPassword());
     }
+
+    // REGISTER SCREEN
+
+    private void showRegister() {
+        start("Create New Account");
+
+        note("Join BRIGHT MINDS");
+
+        EditText email = makeField(
+            "Email address",
+            InputType.TYPE_CLASS_TEXT |
+            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        );
+
+        EditText password = makeField(
+            "Create password (minimum 6 characters)",
+            InputType.TYPE_CLASS_TEXT |
+            InputType.TYPE_TEXT_VARIATION_PASSWORD
+        );
+
+        EditText confirm = makeField(
+            "Confirm password",
+            InputType.TYPE_CLASS_TEXT |
+            InputType.TYPE_TEXT_VARIATION_PASSWORD
+        );
+
+        btn("Register", () -> {
+            String e = email.getText().toString().trim();
+            String p = password.getText().toString();
+            String c = confirm.getText().toString();
+
+            if (e.isEmpty() || p.isEmpty() || c.isEmpty()) {
+                toast("Fill all fields");
+                return;
+            }
+
+            if (p.length() < 6) {
+                toast("Password must have at least 6 characters");
+                return;
+            }
+
+            if (!p.equals(c)) {
+                toast("Passwords do not match");
+                return;
+            }
+
+            firebaseAuth.createUserWithEmailAndPassword(e,p)
+                .addOnCompleteListener(this, task -> {
+                    if (task.isSuccessful()) {
+                        toast("Account Created Successfully!");
+                        showHome();
+                    } else {
+                        toast("Registration Failed: " +
+                            task.getException().getMessage());
+                    }
+                });
+        });
+
+        btn("Back to Login", this::showLogin);
+    }
+
+    // FORGOT PASSWORD
+
+    private void showForgotPassword() {
+        start("Reset Password");
+
+        note("Enter your registered email address.");
+
+        EditText email = makeField(
+            "Email address",
+            InputType.TYPE_CLASS_TEXT |
+            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        );
+
+        btn("Send Reset Email", () -> {
+            String e = email.getText().toString().trim();
+
+            if (e.isEmpty()) {
+                toast("Enter your email");
+                return;
+            }
+
+            firebaseAuth.sendPasswordResetEmail(e)
+                .addOnCompleteListener(this, task -> {
+                    if (task.isSuccessful()) {
+                        toast("Password reset email sent");
+                    } else {
+                        toast("Reset failed: " +
+                            task.getException().getMessage());
+                    }
+                });
+        });
+
+        btn("Back to Login", this::showLogin);
+    }
+
+    private void toast(String message) {
+        Toast.makeText(
+            this, message, Toast.LENGTH_LONG
+        ).show();
+    }
+
+    // HOME DASHBOARD
+
+    private void showHome() {
+        start("Welcome to BRIGHT MINDS");
+
+        FirebaseUser user = firebaseAuth.getCurrentUser();
+
+        if (user != null) {
+            note("Account: " + user.getEmail());
+        }
+
+        TextView hero = label(
+            "Learn smart. Trade responsibly.",
+            18,NAVY,true
+        );
+
+        page.addView(hero);
+
+        tile(
+            "Forex Learning",
+            "Beginner lessons and risk management",
+            this::learning
+        );
+
+        tile(
+            "Trading Dashboard",
+            "Chart preview • 30m / 2H / 4H / 6H",
+            this::trading
+        );
+
+        tile(
+            "Copy Trading",
+            "Understand providers and risks",
+            this::copy
+        );
+
+        tile(
+            "My Account",
+            "Member profile and learning progress",
+            this::member
+        );
+
+        tile(
+            "KYC Verification",
+            "Status: " + kycStatus,
+            this::kyc
+        );
+
+        tile(
+            "Admin Dashboard",
+            "Admin preview",
+            this::admin
+        );
+
+        note("DEMO MODE — no real trades or funds.");
+        note("Forex and CFD trading involve substantial risk.");
+
+        btn("Logout", () -> {
+            firebaseAuth.signOut();
+            toast("Logged out");
+            showLogin();
+        });
+    }
+
+    // LEARNING
 
     private void learning() {
         start("Forex Learning Hub");
 
-        String[][] lessons={
-            {"01 What is Forex?","Exchange of one currency for another."},
-            {"02 Currency pairs","Major, minor and exotic pairs."},
-            {"03 Pips and spreads","Understand price movement and trading costs."},
-            {"04 Candlestick charts","Learn open, high, low and close."},
-            {"05 Trends and levels","Explore trends, support and resistance."},
-            {"06 Risk management","Position sizing, leverage and drawdown."},
-            {"07 Trading psychology","Build a plan and avoid revenge trading."},
-            {"08 Demo practice","Practice before risking real money."}
+        String[][] lessons = {
+            {"01 What is Forex?",
+                "Exchange of one currency for another."},
+            {"02 Currency pairs",
+                "Major, minor and exotic pairs."},
+            {"03 Pips and spreads",
+                "Understand trading costs."},
+            {"04 Candlestick charts",
+                "Learn open, high, low and close."},
+            {"05 Trends and levels",
+                "Support and resistance."},
+            {"06 Risk management",
+                "Position sizing and drawdown."},
+            {"07 Trading psychology",
+                "Build a trading plan."},
+            {"08 Demo practice",
+                "Practice before risking money."}
         };
 
-        for(String[] l:lessons) {
+        for (String[] l : lessons) {
             page.addView(label(l[0],17,BLUE,true));
             note(l[1]);
         }
 
-        note("Educational content only; not a signal service.");
+        note("Educational content only.");
         btn("Home",this::showHome);
     }
 
+    // TRADING
+
     private void trading() {
         start("Trading Dashboard");
-        note("MARKET WATCH • ILLUSTRATIVE DATA ONLY");
-        note("EUR/USD 1.0800 • GBP/USD 1.2700");
-        note("USD/JPY 150.00 • XAU/USD 2,150.00");
 
-        page.addView(label("Chart timeframe",16,NAVY,true));
+        note("ILLUSTRATIVE DATA ONLY");
+        note("EUR/USD 1.0800");
+        note("GBP/USD 1.2700");
+        note("USD/JPY 150.00");
+        note("XAU/USD 2,150.00");
 
-        LinearLayout row=new LinearLayout(this);
-        row.setOrientation(0);
+        page.addView(label(
+            "Chart timeframe",16,NAVY,true
+        ));
 
-        for(String tf:new String[]{"30m","2H","4H","6H"}) {
-            Button b=new Button(this);
+        LinearLayout row = new LinearLayout(this);
+
+        for (String tf : new String[]{"30m","2H","4H","6H"}) {
+            Button b = new Button(this);
             b.setText(tf);
             b.setAllCaps(false);
-            b.setOnClickListener(v->{
-                timeframe=tf;
+
+            b.setOnClickListener(v -> {
+                timeframe = tf;
                 trading();
             });
-            row.addView(b,new LinearLayout.LayoutParams(0,-2,1));
+
+            row.addView(
+                b,
+                new LinearLayout.LayoutParams(0,-2,1)
+            );
         }
 
         page.addView(row);
+
         page.addView(label(
-            "Sample price movement • "+timeframe,14,BLUE,true
+            "Sample Chart • " + timeframe,
+            14,BLUE,true
         ));
-        page.addView(new SampleChart(this));
+
+        page.addView(new SampleChart());
 
         note("Balance: Not connected");
         note("Profit/Loss: Not connected");
-        note("No live quotes or broker connection.");
+        note("No live broker connection.");
 
         btn("Home",this::showHome);
     }
 
     private class SampleChart extends View {
-        Paint p=new Paint(3);
+        Paint p = new Paint(3);
 
-        SampleChart(Activity a) {
-            super(a);
+        SampleChart() {
+            super(MainActivity.this);
             setMinimumHeight(220);
             setBackgroundColor(Color.WHITE);
         }
 
+        @Override
         protected void onDraw(Canvas c) {
             super.onDraw(c);
-            float w=getWidth(),h=getHeight();
+
+            float w = getWidth();
+            float h = getHeight();
 
             p.setColor(0xffe5eef6);
             p.setStrokeWidth(1);
 
-            for(int i=1;i<5;i++)
+            for (int i=1;i<5;i++) {
                 c.drawLine(0,h*i/5,w,h*i/5,p);
+            }
 
-            float[] vals={
-                .72f,.66f,.70f,.57f,.61f,.48f,.53f,
-                .43f,.47f,.32f,.38f,.25f,.30f,.20f
+            float[] vals = {
+                .72f,.66f,.70f,.57f,.61f,.48f,
+                .53f,.43f,.47f,.32f,.38f,.25f,.30f,.20f
             };
 
-            float dx=w/(vals.length+1);
-            float prev=vals[0];
+            float dx = w/(vals.length+1);
+            float prev = vals[0];
 
-            for(int i=1;i<vals.length;i++) {
-                float x1=i*dx,y1=prev*h;
-                float x2=(i+1)*dx,y2=vals[i]*h;
+            for (int i=1;i<vals.length;i++) {
+                float x1=i*dx;
+                float y1=prev*h;
+                float x2=(i+1)*dx;
+                float y2=vals[i]*h;
 
-                p.setColor(vals[i]<prev?0xff16a56a:0xffdf5b5b);
+                p.setColor(
+                    vals[i]<prev ? 0xff16a56a : 0xffdf5b5b
+                );
+
                 p.setStrokeWidth(5);
                 c.drawLine(x1,y1,x2,y2,p);
                 prev=vals[i];
@@ -297,93 +504,91 @@ public class MainActivity extends Activity {
 
             p.setColor(MUTED);
             p.setTextSize(12);
-            c.drawText("SAMPLE CHART — NOT LIVE",12,18,p);
+            c.drawText("SAMPLE CHART - NOT LIVE",12,18,p);
         }
     }
 
+    // COPY TRADING
+
     private void copy() {
         start("Copy Trading");
+
         note("Copy trading mirrors another trader's positions.");
         note("Past performance does not guarantee future results.");
         note("Check regulation, track record and drawdown.");
-        note("Understand fees, leverage and instruments.");
+        note("Understand fees and leverage.");
         note("Set independent risk limits.");
-        note("This prototype does not connect to a broker.");
+        note("This prototype has no broker connection.");
+
         btn("Home",this::showHome);
     }
 
-    // KYC USER FORM
+    // KYC
+
     private void kyc() {
         start("KYC Verification");
 
         note("DEMO KYC FORM");
-        note("Do not enter real identity numbers or upload real documents.");
-        note("This prototype stores demo information on this device only.");
+        note("Do not enter real identity details in this demo.");
 
-        TextView status=label(
-            "Current KYC Status: "+kycStatus,18,BLUE,true
-        );
-        page.addView(status);
+        page.addView(label(
+            "Current KYC Status: " + kycStatus,
+            18,BLUE,true
+        ));
 
-        EditText name=makeField(
+        EditText name = makeField(
             "Demo full name",
-            InputType.TYPE_CLASS_TEXT |
-            InputType.TYPE_TEXT_VARIATION_PERSON_NAME
+            InputType.TYPE_CLASS_TEXT
         );
 
-        EditText email=makeField(
+        EditText email = makeField(
             "Demo email address",
             InputType.TYPE_CLASS_TEXT |
             InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
         );
 
-        page.addView(label("Document type (demo)",15,NAVY,true));
+        Spinner document = new Spinner(this);
 
-        Spinner documentType=new Spinner(this);
-        String[] types={
+        String[] types = {
             "Select document type",
             "Passport (demo)",
             "National ID (demo)",
             "Driving Licence (demo)"
         };
 
-        ArrayAdapter<String> adapter=new ArrayAdapter<>(
-            this,android.R.layout.simple_spinner_item,types
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(
+            this,
+            android.R.layout.simple_spinner_item,
+            types
         );
+
         adapter.setDropDownViewResource(
             android.R.layout.simple_spinner_dropdown_item
         );
-        documentType.setAdapter(adapter);
-        page.addView(documentType);
 
-        CheckBox consent=new CheckBox(this);
-        consent.setText(
-            "I agree to submit these demo details for testing."
-        );
+        document.setAdapter(adapter);
+        page.addView(document);
+
+        CheckBox consent = new CheckBox(this);
+        consent.setText("I agree to submit demo details.");
         page.addView(consent);
 
-        btn("Submit KYC",()->{
-            String n=name.getText().toString().trim();
-            String e=email.getText().toString().trim();
+        btn("Submit KYC", () -> {
+            String n = name.getText().toString().trim();
+            String e = email.getText().toString().trim();
 
-            if(n.isEmpty() || e.isEmpty()) {
-                Toast.makeText(this,
-                    "Enter demo name and email",
-                    Toast.LENGTH_SHORT).show();
+            if (n.isEmpty() || e.isEmpty()) {
+                toast("Enter demo name and email");
                 return;
             }
 
-            if(documentType.getSelectedItemPosition()==0) {
-                Toast.makeText(this,
-                    "Select a demo document type",
-                    Toast.LENGTH_SHORT).show();
+            if (document.getSelectedItemPosition()==0) {
+                toast("Select document type");
                 return;
             }
 
-            if(!consent.isChecked()) {
-                Toast.makeText(this,
-                    "Please accept the demo consent",
-                    Toast.LENGTH_SHORT).show();
+            if (!consent.isChecked()) {
+                toast("Please accept consent");
                 return;
             }
 
@@ -391,157 +596,176 @@ public class MainActivity extends Activity {
                 .putString("kyc_name",n)
                 .putString("kyc_email",e)
                 .putString("kyc_document",
-                    documentType.getSelectedItem().toString())
+                    document.getSelectedItem().toString())
                 .putString("kyc_status","Pending")
                 .putString("kyc_admin_note","")
                 .apply();
 
-            kycStatus="Pending";
+            kycStatus = "Pending";
 
-            Toast.makeText(this,
-                "Demo KYC submitted",
-                Toast.LENGTH_LONG).show();
-
+            toast("Demo KYC submitted");
             kyc();
         });
 
         btn("Home",this::showHome);
     }
 
-    // ADMIN KYC REVIEW
-    private void adminKycReview() {
-        start("Admin KYC Review");
-
-        String name=prefs.getString("kyc_name","");
-        String email=prefs.getString("kyc_email","");
-        String document=prefs.getString("kyc_document","");
-        String adminNote=prefs.getString("kyc_admin_note","");
-
-        note("KYC Status: "+kycStatus);
-
-        if(name.isEmpty()) {
-            note("No KYC demo submission found.");
-            btn("Back to Admin",this::admin);
-            return;
-        }
-
-        page.addView(label("Applicant details",17,BLUE,true));
-        note("Name: "+name);
-        note("Email: "+email);
-        note("Document type: "+document);
-
-        if(!adminNote.isEmpty()) {
-            note("Admin note: "+adminNote);
-        }
-
-        if(kycStatus.equals("Pending")) {
-            EditText reason=makeField(
-                "Admin note (optional)",
-                InputType.TYPE_CLASS_TEXT
-            );
-
-            btn("Approve KYC",()->{
-                saveKycDecision("Approved",
-                    reason.getText().toString().trim());
-            });
-
-            btn("Reject KYC",()->{
-                String r=reason.getText().toString().trim();
-                if(r.isEmpty()) {
-                    Toast.makeText(this,
-                        "Enter a rejection reason",
-                        Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                saveKycDecision("Rejected",r);
-            });
-        } else {
-            note("This submission has already been reviewed.");
-        }
-
-        btn("Back to Admin",this::admin);
-        btn("Home",this::showHome);
-    }
-
-    private void saveKycDecision(String status,String adminNote) {
-        prefs.edit()
-            .putString("kyc_status",status)
-            .putString("kyc_admin_note",adminNote)
-            .apply();
-
-        kycStatus=status;
-
-        Toast.makeText(this,
-            "KYC "+status,
-            Toast.LENGTH_LONG).show();
-
-        adminKycReview();
-    }
-
-    private void member() {
-        start("Member Dashboard");
-
-        note("Welcome, BRIGHT MINDS member");
-
-        tile("Learning progress",
-            "Demo progress: 0 of 8 lessons completed",
-            this::learning);
-
-        tile("Account status",
-            "Demo account — not registered",
-            this::auth);
-
-        tile("KYC status",
-            "Current status: "+kycStatus,
-            this::kyc);
-
-        tile("Wallet",
-            "No funds are held in this demo",
-            ()->{
-                start("Wallet");
-                note("Deposits and withdrawals are disabled.");
-                btn("Home",this::showHome);
-            });
-
-        btn("Login / Register",this::auth);
-        btn("Home",this::showHome);
-    }
+    // ADMIN PREVIEW
 
     private void admin() {
         start("Admin Dashboard Preview");
 
         note("ADMIN PREVIEW — local demo only");
 
-        tile("User management",
-            "Demo user management",
-            ()->adminDetail("User management"));
+        tile(
+            "KYC Review",
+            "Review demo KYC submission",
+            this::adminKycReview
+        );
 
-        tile("KYC review",
-            "Review and approve or reject demo submissions",
-            this::adminKycReview);
+        tile(
+            "User Management",
+            "User management preview",
+            () -> adminDetail("User Management")
+        );
 
-        tile("Learning content",
+        tile(
+            "Learning Content",
             "Manage lessons preview",
-            ()->adminDetail("Learning content"));
+            () -> adminDetail("Learning Content")
+        );
 
-        tile("Trading providers",
-            "Approved provider information preview",
-            ()->adminDetail("Trading providers"));
-
-        tile("Reports & audit",
+        tile(
+            "Reports & Audit",
             "Activity log preview",
-            ()->adminDetail("Reports & audit"));
+            () -> adminDetail("Reports & Audit")
+        );
 
-        note("Production admin access must require secure login,");
-        note("server-side authorization and audit logs.");
+        note("Production admin access requires secure server authorization.");
+
+        btn("Home",this::showHome);
+    }
+
+    private void adminKycReview() {
+        start("Admin KYC Review");
+
+        String name = prefs.getString("kyc_name","");
+        String email = prefs.getString("kyc_email","");
+        String document = prefs.getString("kyc_document","");
+        String adminNote = prefs.getString("kyc_admin_note","");
+
+        note("KYC Status: " + kycStatus);
+
+        if (name.isEmpty()) {
+            note("No demo submission found.");
+            btn("Back",this::admin);
+            return;
+        }
+
+        note("Name: " + name);
+        note("Email: " + email);
+        note("Document: " + document);
+        note("Admin note: " + adminNote);
+
+        if (kycStatus.equals("Pending")) {
+            EditText reason = makeField(
+                "Admin note",
+                InputType.TYPE_CLASS_TEXT
+            );
+
+            btn("Approve KYC",() -> {
+                saveKycDecision(
+                    "Approved",
+                    reason.getText().toString().trim()
+                );
+            });
+
+            btn("Reject KYC",() -> {
+                String r = reason.getText().toString().trim();
+
+                if (r.isEmpty()) {
+                    toast("Enter rejection reason");
+                    return;
+                }
+
+                saveKycDecision("Rejected",r);
+            });
+        }
+
+        btn("Back to Admin",this::admin);
+    }
+
+    private void saveKycDecision(
+        String status,String adminNote
+    ) {
+        prefs.edit()
+            .putString("kyc_status",status)
+            .putString("kyc_admin_note",adminNote)
+            .apply();
+
+        kycStatus = status;
+
+        toast("KYC " + status);
+        adminKycReview();
+    }
+
+    // MEMBER ACCOUNT
+
+    private void member() {
+        start("Member Dashboard");
+
+        FirebaseUser user = firebaseAuth.getCurrentUser();
+
+        if (user != null) {
+            note("Email: " + user.getEmail());
+        }
+
+        tile(
+            "Learning Progress",
+            "Demo progress: 0 of 8 lessons",
+            this::learning
+        );
+
+        tile(
+            "KYC Status",
+            "Current status: " + kycStatus,
+            this::kyc
+        );
+
+        tile(
+            "Wallet",
+            "No funds held in this demo",
+            () -> {
+                start("Wallet");
+                note("Deposits and withdrawals are disabled.");
+                btn("Home",this::showHome);
+            }
+        );
+
+        btn("Logout",() -> {
+            firebaseAuth.signOut();
+            toast("Logged out");
+            showLogin();
+        });
 
         btn("Home",this::showHome);
     }
 
     private void adminDetail(String name) {
         start(name);
+
         note("This is a screen preview.");
-        note("No live records or administrative actions are available.");
+        note("No live administrative actions are available.");
+
         btn("Back to Admin",this::admin);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (firebaseAuth.getCurrentUser() == null) {
+            showLogin();
+        } else {
+            showHome();
+        }
     }
 }
