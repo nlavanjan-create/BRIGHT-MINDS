@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "748372753362",
+    "project_id": "bright-minds-nl2028-ee0f3",
+    "storage_bucket": "bright-minds-nl2028-ee0f3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:748372753362:android:e41dfe9805403d73aae60b",
+        "android_client_info": {
+          "package_name": "com.brightminds.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCNaUZVui5TUgAyhvrWezovuuY4MMSr78Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
