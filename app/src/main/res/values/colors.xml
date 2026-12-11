@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bright_blue">#2382DC</color>
+    <color name="bright_navy">#14375F</color>
+    <color name="bright_background">#F6FBFF</color>
+    <color name="bright_pale">#E1F2FF</color>
+    <color name="bright_muted">#5A6E82</color>
+</resources>
