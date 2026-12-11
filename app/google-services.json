@@ -1,26 +1,36 @@
 {
   "project_info": {
-    "project_number": "748372753362",
-    "project_id": "bright-minds-nl2028-ee0f3",
-    "storage_bucket": "bright-minds-nl2028-ee0f3.firebasestorage.app"
+    "project_number": "1071514509364",
+    "project_id": "bright-minds-nl2028",
+    "storage_bucket": "bright-minds-nl2028.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:748372753362:android:e41dfe9805403d73aae60b",
+        "mobilesdk_app_id": "1:1071514509364:android:5e06ccd3508b95511bea61",
         "android_client_info": {
           "package_name": "com.brightminds.app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "1071514509364-a91s2lueqqpge9d01j8q39noksclr8li.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
-          "current_key": "AIzaSyCNaUZVui5TUgAyhvrWezovuuY4MMSr78Y"
+          "current_key": "AIzaSyA_NAgVzj4K9hnk8zoQc9R5d3KI5EweZP0"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1071514509364-a91s2lueqqpge9d01j8q39noksclr8li.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
