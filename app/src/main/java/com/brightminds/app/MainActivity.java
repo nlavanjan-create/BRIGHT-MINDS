@@ -1,6 +1,7 @@
 
 package com.brightminds.app;
 
+import com.google.firebase.auth.FirebaseAuth;
 import android.app.Activity;
 import android.os.Bundle;
 import android.content.SharedPreferences;
@@ -15,6 +16,7 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
 
+    private FirebaseAuth firebaseAuth;
     private static final int BLUE=Color.rgb(35,130,220);
     private static final int NAVY=Color.rgb(20,55,95);
     private static final int BG=Color.rgb(246,251,255);
