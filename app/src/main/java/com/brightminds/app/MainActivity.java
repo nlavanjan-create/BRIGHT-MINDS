@@ -58,6 +58,15 @@ public class MainActivity extends Activity {
 
     private void showHome(){
         start("Welcome back");
+        ImageView logo = new ImageView(this);
+logo.setImageResource(
+    getResources().getIdentifier(
+        "bright_minds_logo", "drawable", getPackageName()
+    )
+);
+logo.setAdjustViewBounds(true);
+logo.setMaxHeight(220);
+page.addView(logo);
         TextView hero=label("Learn smart. Trade responsibly.",18,NAVY,true); hero.setPadding(0,10,0,14); page.addView(hero);
         tile("Forex Learning","Beginner lessons, terminology and risk management",this::learning);
         tile("Trading Dashboard","Chart preview • 30m / 2H / 4H / 6H",this::trading);
