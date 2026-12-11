@@ -3,7 +3,6 @@ package com.brightminds.app;
 
 import android.app.Activity;
 import android.os.Bundle;
-import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Color;
@@ -14,6 +13,12 @@ import android.text.InputType;
 
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.SetOptions;
+
+import java.util.HashMap;
+import java.util.Map;
 
 public class MainActivity extends Activity {
 
@@ -24,7 +29,8 @@ public class MainActivity extends Activity {
 
     private LinearLayout page;
     private FirebaseAuth firebaseAuth;
-    private SharedPreferences prefs;
+    private FirebaseFirestore db;
+
     private String kycStatus = "Not submitted";
     private String timeframe = "30m";
 
@@ -33,23 +39,16 @@ public class MainActivity extends Activity {
         super.onCreate(b);
 
         firebaseAuth = FirebaseAuth.getInstance();
+        db = FirebaseFirestore.getInstance();
 
-        prefs = getSharedPreferences(
-            "bright_minds_data", MODE_PRIVATE
-        );
-
-        kycStatus = prefs.getString(
-            "kyc_status", "Not submitted"
-        );
-
-        FirebaseUser user = firebaseAuth.getCurrentUser();
-
-        if (user != null) {
-            showHome();
+        if (firebaseAuth.getCurrentUser() != null) {
+            ensureUserProfile();
         } else {
             showLogin();
         }
     }
+
+    // COMMON UI
 
     private TextView label(
         String s, int size, int color, boolean bold
@@ -164,7 +163,68 @@ public class MainActivity extends Activity {
         page.addView(label(s,14,Color.DKGRAY,false));
     }
 
-    // LOGIN SCREEN
+    private void toast(String message) {
+        Toast.makeText(
+            this, message, Toast.LENGTH_LONG
+        ).show();
+    }
+
+    private String errorMessage(Exception e) {
+        if (e == null || e.getMessage() == null) {
+            return "Please try again.";
+        }
+        return e.getMessage();
+    }
+
+    // FIRESTORE USER PROFILE
+
+    private void ensureUserProfile() {
+        FirebaseUser user = firebaseAuth.getCurrentUser();
+
+        if (user == null) {
+            showLogin();
+            return;
+        }
+
+        String uid = user.getUid();
+
+        db.collection("users")
+            .document(uid)
+            .get()
+            .addOnSuccessListener(snapshot -> {
+
+                if (snapshot.exists()) {
+                    showHome();
+                    return;
+                }
+
+                Map<String,Object> profile = new HashMap<>();
+                profile.put("uid",uid);
+                profile.put("email",user.getEmail());
+                profile.put("createdAt",
+                    FieldValue.serverTimestamp());
+
+                db.collection("users")
+                    .document(uid)
+                    .set(profile)
+                    .addOnSuccessListener(v -> {
+                        toast("Profile saved!");
+                        showHome();
+                    })
+                    .addOnFailureListener(e -> {
+                        toast("Profile save failed: " +
+                            errorMessage(e));
+                        showHome();
+                    });
+            })
+            .addOnFailureListener(e -> {
+                toast("Profile loading failed: " +
+                    errorMessage(e));
+                showHome();
+            });
+    }
+
+    // LOGIN
 
     private void showLogin() {
         start("Welcome to BRIGHT MINDS");
@@ -195,21 +255,20 @@ public class MainActivity extends Activity {
             firebaseAuth.signInWithEmailAndPassword(e,p)
                 .addOnCompleteListener(this, task -> {
                     if (task.isSuccessful()) {
-                        toast("Login Successful!");
-                        showHome();
+                        toast("Login successful!");
+                        ensureUserProfile();
                     } else {
-                        toast("Login Failed: " +
-                            task.getException().getMessage());
+                        toast("Login failed: " +
+                            errorMessage(task.getException()));
                     }
                 });
         });
 
         btn("Create New Account", this::showRegister);
-
-        btn("Forgot Password?", () -> showForgotPassword());
+        btn("Forgot Password?", this::showForgotPassword);
     }
 
-    // REGISTER SCREEN
+    // REGISTER
 
     private void showRegister() {
         start("Create New Account");
@@ -257,16 +316,16 @@ public class MainActivity extends Activity {
             firebaseAuth.createUserWithEmailAndPassword(e,p)
                 .addOnCompleteListener(this, task -> {
                     if (task.isSuccessful()) {
-                        toast("Account Created Successfully!");
-                        showHome();
+                        toast("Account created!");
+                        ensureUserProfile();
                     } else {
-                        toast("Registration Failed: " +
-                            task.getException().getMessage());
+                        toast("Registration failed: " +
+                            errorMessage(task.getException()));
                     }
                 });
         });
 
-        btn("Back to Login", this::showLogin);
+        btn("Back to Login",this::showLogin);
     }
 
     // FORGOT PASSWORD
@@ -296,18 +355,12 @@ public class MainActivity extends Activity {
                         toast("Password reset email sent");
                     } else {
                         toast("Reset failed: " +
-                            task.getException().getMessage());
+                            errorMessage(task.getException()));
                     }
                 });
         });
 
-        btn("Back to Login", this::showLogin);
-    }
-
-    private void toast(String message) {
-        Toast.makeText(
-            this, message, Toast.LENGTH_LONG
-        ).show();
+        btn("Back to Login",this::showLogin);
     }
 
     // HOME DASHBOARD
@@ -319,14 +372,13 @@ public class MainActivity extends Activity {
 
         if (user != null) {
             note("Account: " + user.getEmail());
+            loadKycStatus();
         }
 
-        TextView hero = label(
+        page.addView(label(
             "Learn smart. Trade responsibly.",
             18,NAVY,true
-        );
-
-        page.addView(hero);
+        ));
 
         tile(
             "Forex Learning",
@@ -360,7 +412,7 @@ public class MainActivity extends Activity {
 
         tile(
             "Admin Dashboard",
-            "Admin preview",
+            "Admin information preview",
             this::admin
         );
 
@@ -369,9 +421,36 @@ public class MainActivity extends Activity {
 
         btn("Logout", () -> {
             firebaseAuth.signOut();
+            kycStatus = "Not submitted";
             toast("Logged out");
             showLogin();
         });
+    }
+
+    // LOAD KYC STATUS
+
+    private void loadKycStatus() {
+        FirebaseUser user = firebaseAuth.getCurrentUser();
+
+        if (user == null) return;
+
+        db.collection("kyc")
+            .document(user.getUid())
+            .get()
+            .addOnSuccessListener(snapshot -> {
+                if (snapshot.exists()) {
+                    String status = snapshot.getString("status");
+                    if (status != null) {
+                        kycStatus = status;
+                    }
+                } else {
+                    kycStatus = "Not submitted";
+                }
+            })
+            .addOnFailureListener(e ->
+                toast("KYC status loading failed: " +
+                    errorMessage(e))
+            );
     }
 
     // LEARNING
@@ -523,13 +602,14 @@ public class MainActivity extends Activity {
         btn("Home",this::showHome);
     }
 
-    // KYC
+    // KYC - DEMO SUBMISSION TO FIRESTORE
 
     private void kyc() {
         start("KYC Verification");
 
         note("DEMO KYC FORM");
-        note("Do not enter real identity details in this demo.");
+        note("Do not enter real identity details here.");
+        note("This is not a secure identity verification service.");
 
         page.addView(label(
             "Current KYC Status: " + kycStatus,
@@ -573,7 +653,15 @@ public class MainActivity extends Activity {
         consent.setText("I agree to submit demo details.");
         page.addView(consent);
 
-        btn("Submit KYC", () -> {
+        btn("Submit Demo KYC", () -> {
+            FirebaseUser user = firebaseAuth.getCurrentUser();
+
+            if (user == null) {
+                toast("Please login first");
+                showLogin();
+                return;
+            }
+
             String n = name.getText().toString().trim();
             String e = email.getText().toString().trim();
 
@@ -582,7 +670,7 @@ public class MainActivity extends Activity {
                 return;
             }
 
-            if (document.getSelectedItemPosition()==0) {
+            if (document.getSelectedItemPosition() == 0) {
                 toast("Select document type");
                 return;
             }
@@ -592,35 +680,47 @@ public class MainActivity extends Activity {
                 return;
             }
 
-            prefs.edit()
-                .putString("kyc_name",n)
-                .putString("kyc_email",e)
-                .putString("kyc_document",
-                    document.getSelectedItem().toString())
-                .putString("kyc_status","Pending")
-                .putString("kyc_admin_note","")
-                .apply();
+            Map<String,Object> data = new HashMap<>();
+            data.put("uid",user.getUid());
+            data.put("demoName",n);
+            data.put("demoEmail",e);
+            data.put("demoDocument",
+                document.getSelectedItem().toString());
+            data.put("status","Pending");
+            data.put("submittedAt",
+                FieldValue.serverTimestamp());
 
-            kycStatus = "Pending";
-
-            toast("Demo KYC submitted");
-            kyc();
+            db.collection("kyc")
+                .document(user.getUid())
+                .set(data, SetOptions.merge())
+                .addOnSuccessListener(v -> {
+                    kycStatus = "Pending";
+                    toast("Demo KYC saved to Firestore");
+                    kyc();
+                })
+                .addOnFailureListener(err ->
+                    toast("KYC save failed: " +
+                        errorMessage(err))
+                );
         });
 
         btn("Home",this::showHome);
     }
 
-    // ADMIN PREVIEW
+    // ADMIN PREVIEW - NO REAL ADMIN PERMISSIONS
 
     private void admin() {
         start("Admin Dashboard Preview");
 
-        note("ADMIN PREVIEW — local demo only");
+        note("ADMIN PREVIEW ONLY");
+        note("This screen does not grant administrator access.");
+        note("User approvals require a trusted server.");
+        note("KYC decisions must be made through secure admin tools.");
 
         tile(
             "KYC Review",
-            "Review demo KYC submission",
-            this::adminKycReview
+            "Secure admin review is not configured yet",
+            () -> adminDetail("KYC Review")
         );
 
         tile(
@@ -641,72 +741,17 @@ public class MainActivity extends Activity {
             () -> adminDetail("Reports & Audit")
         );
 
-        note("Production admin access requires secure server authorization.");
-
         btn("Home",this::showHome);
     }
 
-    private void adminKycReview() {
-        start("Admin KYC Review");
+    private void adminDetail(String name) {
+        start(name);
 
-        String name = prefs.getString("kyc_name","");
-        String email = prefs.getString("kyc_email","");
-        String document = prefs.getString("kyc_document","");
-        String adminNote = prefs.getString("kyc_admin_note","");
-
-        note("KYC Status: " + kycStatus);
-
-        if (name.isEmpty()) {
-            note("No demo submission found.");
-            btn("Back",this::admin);
-            return;
-        }
-
-        note("Name: " + name);
-        note("Email: " + email);
-        note("Document: " + document);
-        note("Admin note: " + adminNote);
-
-        if (kycStatus.equals("Pending")) {
-            EditText reason = makeField(
-                "Admin note",
-                InputType.TYPE_CLASS_TEXT
-            );
-
-            btn("Approve KYC",() -> {
-                saveKycDecision(
-                    "Approved",
-                    reason.getText().toString().trim()
-                );
-            });
-
-            btn("Reject KYC",() -> {
-                String r = reason.getText().toString().trim();
-
-                if (r.isEmpty()) {
-                    toast("Enter rejection reason");
-                    return;
-                }
-
-                saveKycDecision("Rejected",r);
-            });
-        }
+        note("This is a screen preview only.");
+        note("No live administrative actions are available.");
+        note("Admin access must be verified securely on a server.");
 
         btn("Back to Admin",this::admin);
-    }
-
-    private void saveKycDecision(
-        String status,String adminNote
-    ) {
-        prefs.edit()
-            .putString("kyc_status",status)
-            .putString("kyc_admin_note",adminNote)
-            .apply();
-
-        kycStatus = status;
-
-        toast("KYC " + status);
-        adminKycReview();
     }
 
     // MEMBER ACCOUNT
@@ -718,6 +763,21 @@ public class MainActivity extends Activity {
 
         if (user != null) {
             note("Email: " + user.getEmail());
+            note("User ID: " + user.getUid());
+
+            db.collection("users")
+                .document(user.getUid())
+                .get()
+                .addOnSuccessListener(snapshot -> {
+                    if (snapshot.exists()) {
+                        note("Profile: Saved in Firestore");
+                    } else {
+                        note("Profile: Not found");
+                    }
+                })
+                .addOnFailureListener(e ->
+                    toast("Profile loading failed")
+                );
         }
 
         tile(
@@ -744,20 +804,12 @@ public class MainActivity extends Activity {
 
         btn("Logout",() -> {
             firebaseAuth.signOut();
+            kycStatus = "Not submitted";
             toast("Logged out");
             showLogin();
         });
 
         btn("Home",this::showHome);
-    }
-
-    private void adminDetail(String name) {
-        start(name);
-
-        note("This is a screen preview.");
-        note("No live administrative actions are available.");
-
-        btn("Back to Admin",this::admin);
     }
 
     @Override
