@@ -32,6 +32,9 @@ public class MainActivity extends Activity {
     @Override
     public void onCreate(Bundle b) {
         super.onCreate(b);
+
+        firebaseAuth = FirebaseAuth.getInstance();
+        
         prefs=getSharedPreferences("bright_minds_data",MODE_PRIVATE);
         kycStatus=prefs.getString("kyc_status","Not submitted");
         showHome();
