@@ -1,4 +1,3 @@
-
 package com.brightminds.app;
 
 import android.app.Activity;
@@ -605,14 +604,10 @@ public class MainActivity extends Activity {
         tile("Copy Trading",
             "Understand providers and risks",
             this::copy);
-        
-        tile("Trading Dashboard",
-    "Chart preview • 30m / 2H / 4H / 6H",
-    this::trading);
 
         tile("AI Signal Center",
-    "Gold + Forex • Demo BUY / SELL analysis",
-    this::signalCenter);
+            "Gold + Forex • Demo BUY / SELL analysis",
+            this::signalCenter);
 
         tile("My Account",
             "Member profile and learning progress",
@@ -808,6 +803,182 @@ public class MainActivity extends Activity {
             );
         }
     }
+
+    // AI SIGNAL CENTER - DEMO DATA ONLY
+
+    private void signalCenter() {
+
+        start("AI Signal Center");
+
+        note("DEMO MODE ONLY - Sample prices, NOT live market data.");
+        note("No broker connection. No real trades are placed.");
+
+        Spinner pairSpinner = new Spinner(this);
+
+        String[] pairs = {
+            "XAUUSD", "EURUSD", "GBPUSD", "USDJPY"
+        };
+
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(
+            this,
+            android.R.layout.simple_spinner_item,
+            pairs
+        );
+
+        adapter.setDropDownViewResource(
+            android.R.layout.simple_spinner_dropdown_item
+        );
+
+        pairSpinner.setAdapter(adapter);
+        page.addView(pairSpinner);
+
+        TextView result = label(
+            "Select a market and tap Generate Demo Signal.",
+            15,NAVY,true
+        );
+
+        page.addView(result);
+
+        btn("Generate Demo Signal",() -> {
+
+            String pair = pairSpinner.getSelectedItem().toString();
+
+            double[] prices;
+
+            if ("XAUUSD".equals(pair)) {
+
+                prices = new double[] {
+                    2318.0,2319.5,2317.8,2320.2,2321.0,
+                    2322.4,2321.7,2324.1,2323.6,2325.0,
+                    2326.2,2324.8,2327.1,2328.0,2327.5
+                };
+
+            } else if ("EURUSD".equals(pair)) {
+
+                prices = new double[] {
+                    1.0810,1.0815,1.0808,1.0820,1.0825,
+                    1.0830,1.0826,1.0834,1.0840,1.0837,
+                    1.0845,1.0850,1.0846,1.0854,1.0858
+                };
+
+            } else if ("GBPUSD".equals(pair)) {
+
+                prices = new double[] {
+                    1.2630,1.2625,1.2635,1.2640,1.2632,
+                    1.2645,1.2650,1.2642,1.2655,1.2660,
+                    1.2656,1.2665,1.2670,1.2668,1.2675
+                };
+
+            } else {
+
+                prices = new double[] {
+                    149.20,149.10,149.30,149.25,149.40,
+                    149.50,149.35,149.55,149.60,149.48,
+                    149.70,149.80,149.65,149.90,150.00
+                };
+            }
+
+            double fast = averageLast(prices,5);
+            double slow = averageLast(prices,10);
+
+            double entry = prices[prices.length - 1];
+            double rsi = demoRsi(prices);
+
+            String signal = "WAIT";
+
+            if (fast > slow && rsi >= 50 && rsi < 70) {
+                signal = "BUY";
+            } else if (fast < slow && rsi <= 50 && rsi > 30) {
+                signal = "SELL";
+            }
+
+            double unit = "XAUUSD".equals(pair) ? 2.0 : 0.0010;
+
+            String details;
+
+            if ("BUY".equals(signal)) {
+
+                details =
+                    "Entry: " + formatPrice(entry)
+                    + "\nStop Loss: " + formatPrice(entry - unit)
+                    + "\nTake Profit 1: " + formatPrice(entry + unit)
+                    + "\nTake Profit 2: " + formatPrice(entry + unit * 2)
+                    + "\nTake Profit 3: " + formatPrice(entry + unit * 3);
+
+            } else if ("SELL".equals(signal)) {
+
+                details =
+                    "Entry: " + formatPrice(entry)
+                    + "\nStop Loss: " + formatPrice(entry + unit)
+                    + "\nTake Profit 1: " + formatPrice(entry - unit)
+                    + "\nTake Profit 2: " + formatPrice(entry - unit * 2)
+                    + "\nTake Profit 3: " + formatPrice(entry - unit * 3);
+
+            } else {
+
+                details = "No clear demo trend. Wait for a clearer setup.";
+            }
+
+            result.setText(
+                "Market: " + pair
+                + "\nDemo Signal: " + signal
+                + "\nFast Average (5): " + formatPrice(fast)
+                + "\nSlow Average (10): " + formatPrice(slow)
+                + "\nDemo RSI: " + formatPrice(rsi)
+                + "\n\n" + details
+                + "\n\nSAMPLE DATA ONLY - NOT A REAL TRADING SIGNAL."
+            );
+        });
+
+        btn("Home",this::showHome);
+    }
+
+    private double averageLast(double[] values,int count) {
+
+        double total = 0;
+
+        int startIndex = Math.max(0,values.length-count);
+
+        for (int i=startIndex;i<values.length;i++) {
+            total += values[i];
+        }
+
+        return total/(values.length-startIndex);
+    }
+
+    private double demoRsi(double[] values) {
+
+        double gains = 0;
+        double losses = 0;
+
+        int startIndex = Math.max(1,values.length-10);
+
+        for (int i=startIndex;i<values.length;i++) {
+
+            double change = values[i]-values[i-1];
+
+            if (change>0) {
+                gains += change;
+            } else {
+                losses -= change;
+            }
+        }
+
+        if (losses==0) return 100.0;
+
+        double rs = gains/losses;
+
+        return 100.0-(100.0/(1.0+rs));
+    }
+
+    private String formatPrice(double value) {
+
+        return String.format(
+            java.util.Locale.US,
+            "%.5f",
+            value
+        );
+                }
 
     // COPY TRADING
 
@@ -1455,4 +1626,4 @@ public class MainActivity extends Activity {
             showHome();
         }
     }
-}
+    }
