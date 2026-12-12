@@ -48,6 +48,9 @@ public class MainActivity extends Activity {
     private String pendingPhoneNumber;
     private ForceResendingToken resendToken;
     private boolean phoneRegistration;
+    private static final int PICK_PROFILE_PHOTO = 701;
+    private ImageView profileImage;
+    private Uri profilePhotoUri;
 
     @Override
     public void onCreate(Bundle b) {
