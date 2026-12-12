@@ -52,6 +52,9 @@ public class MainActivity extends Activity {
     private String kycStatus = "Not submitted";
     private String timeframe = "30m";
 
+    private final java.util.List<String> signalHistory =
+    new java.util.ArrayList<>();
+
     private String verificationId;
     private String pendingPhoneNumber;
 
@@ -919,6 +922,12 @@ public class MainActivity extends Activity {
                 details = "No clear demo trend. Wait for a clearer setup.";
             }
 
+            String historyItem =
+    pair + " | " + signal +
+    " | Entry: " + formatPrice(entry);
+
+signalHistory.add(0, historyItem);
+
             result.setText(
                 "Market: " + pair
                 + "\nDemo Signal: " + signal
@@ -930,8 +939,43 @@ public class MainActivity extends Activity {
             );
         });
 
+        btn("View Signal History",this::showSignalHistory);
+
         btn("Home",this::showHome);
     }
+
+    // SIGNAL HISTORY
+
+private void showSignalHistory() {
+
+    start("AI Signal History");
+
+    note("Previous BUY / SELL / WAIT Signals");
+
+    if (signalHistory.isEmpty()) {
+
+        note("No signals generated yet.");
+
+    } else {
+
+        for (int i = 0; i < signalHistory.size(); i++) {
+
+            page.addView(label(
+                (i + 1) + ". " + signalHistory.get(i),
+                15, NAVY, true
+            ));
+        }
+    }
+
+    btn("Clear History", () -> {
+        signalHistory.clear();
+        showSignalHistory();
+    });
+
+    btn("Back to AI Signals", this::signalCenter);
+    btn("Home", this::showHome);
+}
+    
 
     private double averageLast(double[] values,int count) {
 
