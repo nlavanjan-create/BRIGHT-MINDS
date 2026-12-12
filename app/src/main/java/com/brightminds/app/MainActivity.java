@@ -13,12 +13,20 @@ import android.text.InputType;
 
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.auth.PhoneAuthProvider;
+import com.google.firebase.auth.PhoneAuthCredential;
+import com.google.firebase.auth.PhoneAuthOptions;
+import com.google.firebase.auth.PhoneAuthProvider.ForceResendingToken;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.SetOptions;
 
+import com.google.firebase.FirebaseException;
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
+
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends Activity {
 
@@ -33,6 +41,11 @@ public class MainActivity extends Activity {
 
     private String kycStatus = "Not submitted";
     private String timeframe = "30m";
+
+    private String verificationId;
+    private String pendingPhoneNumber;
+    private ForceResendingToken resendToken;
+    private boolean phoneRegistration;
 
     @Override
     public void onCreate(Bundle b) {
@@ -50,9 +63,7 @@ public class MainActivity extends Activity {
 
     // COMMON UI
 
-    private TextView label(
-        String s, int size, int color, boolean bold
-    ) {
+    private TextView label(String s, int size, int color, boolean bold) {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(size);
@@ -76,10 +87,7 @@ public class MainActivity extends Activity {
         header.setPadding(20,15,20,13);
         header.setBackgroundColor(Color.WHITE);
 
-        header.addView(label(
-            "BRIGHT MINDS",26,BLUE,true
-        ));
-
+        header.addView(label("BRIGHT MINDS",26,BLUE,true));
         header.addView(label(
             "TRADING ACADEMY  •  LEARN  •  TRADE  •  GROW",
             11,NAVY,true
@@ -96,11 +104,8 @@ public class MainActivity extends Activity {
         page.addView(label(heading,22,NAVY,true));
 
         scroll.addView(page);
-
-        root.addView(
-            scroll,
-            new LinearLayout.LayoutParams(-1,0,1)
-        );
+        root.addView(scroll,
+            new LinearLayout.LayoutParams(-1,0,1));
 
         setContentView(root);
     }
@@ -125,9 +130,7 @@ public class MainActivity extends Activity {
         page.addView(b,p);
     }
 
-    private void tile(
-        String title, String desc, Runnable action
-    ) {
+    private void tile(String title, String desc, Runnable action) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(1);
         box.setPadding(14,10,14,10);
@@ -151,10 +154,8 @@ public class MainActivity extends Activity {
         e.setHint(hint);
         e.setInputType(type);
 
-        page.addView(
-            e,
-            new LinearLayout.LayoutParams(-1,-2)
-        );
+        page.addView(e,
+            new LinearLayout.LayoutParams(-1,-2));
 
         return e;
     }
@@ -164,9 +165,7 @@ public class MainActivity extends Activity {
     }
 
     private void toast(String message) {
-        Toast.makeText(
-            this, message, Toast.LENGTH_LONG
-        ).show();
+        Toast.makeText(this,message,Toast.LENGTH_LONG).show();
     }
 
     private String errorMessage(Exception e) {
@@ -201,8 +200,8 @@ public class MainActivity extends Activity {
                 Map<String,Object> profile = new HashMap<>();
                 profile.put("uid",uid);
                 profile.put("email",user.getEmail());
-                profile.put("createdAt",
-                    FieldValue.serverTimestamp());
+                profile.put("phoneNumber",user.getPhoneNumber());
+                profile.put("createdAt",FieldValue.serverTimestamp());
 
                 db.collection("users")
                     .document(uid)
@@ -212,23 +211,20 @@ public class MainActivity extends Activity {
                         showHome();
                     })
                     .addOnFailureListener(e -> {
-                        toast("Profile save failed: " +
-                            errorMessage(e));
+                        toast("Profile save failed: " + errorMessage(e));
                         showHome();
                     });
             })
             .addOnFailureListener(e -> {
-                toast("Profile loading failed: " +
-                    errorMessage(e));
+                toast("Profile loading failed: " + errorMessage(e));
                 showHome();
             });
     }
 
-    // LOGIN
+    // EMAIL LOGIN
 
     private void showLogin() {
         start("Welcome to BRIGHT MINDS");
-
         note("Login to your account");
 
         EditText email = makeField(
@@ -264,15 +260,15 @@ public class MainActivity extends Activity {
                 });
         });
 
+        btn("Login with Phone OTP", () -> showPhoneAuth(false));
         btn("Create New Account", this::showRegister);
         btn("Forgot Password?", this::showForgotPassword);
     }
 
-    // REGISTER
+    // EMAIL REGISTER
 
     private void showRegister() {
         start("Create New Account");
-
         note("Join BRIGHT MINDS");
 
         EditText email = makeField(
@@ -325,14 +321,173 @@ public class MainActivity extends Activity {
                 });
         });
 
+        btn("Register with Phone OTP", () -> showPhoneAuth(true));
         btn("Back to Login",this::showLogin);
+    }
+
+    // PHONE OTP REGISTER AND LOGIN
+
+    private void showPhoneAuth(boolean registration) {
+        phoneRegistration = registration;
+
+        start(registration
+            ? "Phone OTP Registration"
+            : "Phone OTP Login");
+
+        note("Enter your mobile number with country code.");
+        note("Sri Lanka example: +94771234567");
+
+        EditText phone = makeField(
+            "+94XXXXXXXXX",
+            InputType.TYPE_CLASS_PHONE
+        );
+
+        btn("Send OTP", () -> {
+            String number = phone.getText().toString().trim();
+
+            if (!number.matches("^\\+[1-9][0-9]{7,14}$")) {
+                toast("Enter a valid number with country code. Example: +94771234567");
+                return;
+            }
+
+            pendingPhoneNumber = number;
+            resendToken = null;
+
+            startPhoneVerification(number, null);
+        });
+
+        btn("Back", registration ? this::showRegister : this::showLogin);
+    }
+
+    private void startPhoneVerification(
+        String phoneNumber,
+        ForceResendingToken token
+    ) {
+        toast("Requesting OTP. Please wait...");
+
+        PhoneAuthProvider.OnVerificationStateChangedCallbacks callbacks =
+            new PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+
+                @Override
+                public void onVerificationCompleted(
+                    PhoneAuthCredential credential
+                ) {
+                    toast("Phone verified automatically!");
+                    signInWithPhoneCredential(credential);
+                }
+
+                @Override
+                public void onVerificationFailed(FirebaseException e) {
+                    toast("OTP failed: " + errorMessage(e));
+                }
+
+                @Override
+                public void onCodeSent(
+                    String id,
+                    ForceResendingToken newToken
+                ) {
+                    verificationId = id;
+                    resendToken = newToken;
+
+                    toast("OTP sent successfully!");
+                    showOtpVerification();
+                }
+            };
+
+        PhoneAuthOptions.Builder builder =
+            PhoneAuthOptions.newBuilder(firebaseAuth)
+                .setPhoneNumber(phoneNumber)
+                .setTimeout(60L, TimeUnit.SECONDS)
+                .setActivity(this)
+                .setCallbacks(callbacks);
+
+        if (token != null) {
+            builder.setForceResendingToken(token);
+        }
+
+        PhoneAuthProvider.verifyPhoneNumber(builder.build());
+    }
+
+    // OTP ENTRY SCREEN
+
+    private void showOtpVerification() {
+        start("Verify Phone Number");
+
+        note("OTP sent to: " + pendingPhoneNumber);
+        note("Enter the 6-digit verification code.");
+
+        EditText otp = makeField(
+            "Enter 6-digit OTP",
+            InputType.TYPE_CLASS_NUMBER
+        );
+
+        btn("Verify OTP", () -> {
+            String code = otp.getText().toString().trim();
+
+            if (code.length() != 6) {
+                toast("Enter the 6-digit OTP");
+                return;
+            }
+
+            if (verificationId == null) {
+                toast("Please request OTP again");
+                return;
+            }
+
+            PhoneAuthCredential credential =
+                PhoneAuthProvider.getCredential(verificationId,code);
+
+            signInWithPhoneCredential(credential);
+        });
+
+        btn("Resend OTP", () -> {
+            if (pendingPhoneNumber == null) {
+                toast("Enter your phone number again");
+                showPhoneAuth(phoneRegistration);
+                return;
+            }
+
+            startPhoneVerification(
+                pendingPhoneNumber,
+                resendToken
+            );
+        });
+
+        btn("Change Phone Number", () ->
+            showPhoneAuth(phoneRegistration));
+    }
+
+    // COMPLETE PHONE SIGN IN
+
+    private void signInWithPhoneCredential(
+        PhoneAuthCredential credential
+    ) {
+        firebaseAuth.signInWithCredential(credential)
+            .addOnCompleteListener(this, task -> {
+
+                if (task.isSuccessful()) {
+                    verificationId = null;
+                    resendToken = null;
+
+                    toast("Phone verified! Login successful.");
+                    ensureUserProfile();
+
+                } else {
+                    Exception e = task.getException();
+
+                    if (e instanceof FirebaseAuthInvalidCredentialsException) {
+                        toast("Invalid OTP. Please try again.");
+                    } else {
+                        toast("Phone login failed: " + errorMessage(e));
+                    }
+                }
+            });
     }
 
     // FORGOT PASSWORD
 
     private void showForgotPassword() {
         start("Reset Password");
-
         note("Enter your registered email address.");
 
         EditText email = makeField(
@@ -371,7 +526,12 @@ public class MainActivity extends Activity {
         FirebaseUser user = firebaseAuth.getCurrentUser();
 
         if (user != null) {
-            note("Account: " + user.getEmail());
+            if (user.getPhoneNumber() != null) {
+                note("Phone: " + user.getPhoneNumber());
+            } else {
+                note("Account: " + user.getEmail());
+            }
+
             loadKycStatus();
         }
 
@@ -380,41 +540,29 @@ public class MainActivity extends Activity {
             18,NAVY,true
         ));
 
-        tile(
-            "Forex Learning",
+        tile("Forex Learning",
             "Beginner lessons and risk management",
-            this::learning
-        );
+            this::learning);
 
-        tile(
-            "Trading Dashboard",
+        tile("Trading Dashboard",
             "Chart preview • 30m / 2H / 4H / 6H",
-            this::trading
-        );
+            this::trading);
 
-        tile(
-            "Copy Trading",
+        tile("Copy Trading",
             "Understand providers and risks",
-            this::copy
-        );
+            this::copy);
 
-        tile(
-            "My Account",
+        tile("My Account",
             "Member profile and learning progress",
-            this::member
-        );
+            this::member);
 
-        tile(
-            "KYC Verification",
+        tile("KYC Verification",
             "Status: " + kycStatus,
-            this::kyc
-        );
+            this::kyc);
 
-        tile(
-            "Admin Dashboard",
+        tile("Admin Dashboard",
             "Admin information preview",
-            this::admin
-        );
+            this::admin);
 
         note("DEMO MODE — no real trades or funds.");
         note("Forex and CFD trading involve substantial risk.");
@@ -448,8 +596,7 @@ public class MainActivity extends Activity {
                 }
             })
             .addOnFailureListener(e ->
-                toast("KYC status loading failed: " +
-                    errorMessage(e))
+                toast("KYC status loading failed: " + errorMessage(e))
             );
     }
 
@@ -459,22 +606,14 @@ public class MainActivity extends Activity {
         start("Forex Learning Hub");
 
         String[][] lessons = {
-            {"01 What is Forex?",
-                "Exchange of one currency for another."},
-            {"02 Currency pairs",
-                "Major, minor and exotic pairs."},
-            {"03 Pips and spreads",
-                "Understand trading costs."},
-            {"04 Candlestick charts",
-                "Learn open, high, low and close."},
-            {"05 Trends and levels",
-                "Support and resistance."},
-            {"06 Risk management",
-                "Position sizing and drawdown."},
-            {"07 Trading psychology",
-                "Build a trading plan."},
-            {"08 Demo practice",
-                "Practice before risking money."}
+            {"01 What is Forex?","Exchange of one currency for another."},
+            {"02 Currency pairs","Major, minor and exotic pairs."},
+            {"03 Pips and spreads","Understand trading costs."},
+            {"04 Candlestick charts","Learn open, high, low and close."},
+            {"05 Trends and levels","Support and resistance."},
+            {"06 Risk management","Position sizing and drawdown."},
+            {"07 Trading psychology","Build a trading plan."},
+            {"08 Demo practice","Practice before risking money."}
         };
 
         for (String[] l : lessons) {
@@ -497,9 +636,7 @@ public class MainActivity extends Activity {
         note("USD/JPY 150.00");
         note("XAU/USD 2,150.00");
 
-        page.addView(label(
-            "Chart timeframe",16,NAVY,true
-        ));
+        page.addView(label("Chart timeframe",16,NAVY,true));
 
         LinearLayout row = new LinearLayout(this);
 
@@ -513,10 +650,8 @@ public class MainActivity extends Activity {
                 trading();
             });
 
-            row.addView(
-                b,
-                new LinearLayout.LayoutParams(0,-2,1)
-            );
+            row.addView(b,
+                new LinearLayout.LayoutParams(0,-2,1));
         }
 
         page.addView(row);
@@ -684,11 +819,9 @@ public class MainActivity extends Activity {
             data.put("uid",user.getUid());
             data.put("demoName",n);
             data.put("demoEmail",e);
-            data.put("demoDocument",
-                document.getSelectedItem().toString());
+            data.put("demoDocument",document.getSelectedItem().toString());
             data.put("status","Pending");
-            data.put("submittedAt",
-                FieldValue.serverTimestamp());
+            data.put("submittedAt",FieldValue.serverTimestamp());
 
             db.collection("kyc")
                 .document(user.getUid())
@@ -699,15 +832,14 @@ public class MainActivity extends Activity {
                     kyc();
                 })
                 .addOnFailureListener(err ->
-                    toast("KYC save failed: " +
-                        errorMessage(err))
+                    toast("KYC save failed: " + errorMessage(err))
                 );
         });
 
         btn("Home",this::showHome);
     }
 
-    // ADMIN PREVIEW - NO REAL ADMIN PERMISSIONS
+    // ADMIN PREVIEW
 
     private void admin() {
         start("Admin Dashboard Preview");
@@ -717,29 +849,21 @@ public class MainActivity extends Activity {
         note("User approvals require a trusted server.");
         note("KYC decisions must be made through secure admin tools.");
 
-        tile(
-            "KYC Review",
+        tile("KYC Review",
             "Secure admin review is not configured yet",
-            () -> adminDetail("KYC Review")
-        );
+            () -> adminDetail("KYC Review"));
 
-        tile(
-            "User Management",
+        tile("User Management",
             "User management preview",
-            () -> adminDetail("User Management")
-        );
+            () -> adminDetail("User Management"));
 
-        tile(
-            "Learning Content",
+        tile("Learning Content",
             "Manage lessons preview",
-            () -> adminDetail("Learning Content")
-        );
+            () -> adminDetail("Learning Content"));
 
-        tile(
-            "Reports & Audit",
+        tile("Reports & Audit",
             "Activity log preview",
-            () -> adminDetail("Reports & Audit")
-        );
+            () -> adminDetail("Reports & Audit"));
 
         btn("Home",this::showHome);
     }
@@ -763,6 +887,7 @@ public class MainActivity extends Activity {
 
         if (user != null) {
             note("Email: " + user.getEmail());
+            note("Phone: " + user.getPhoneNumber());
             note("User ID: " + user.getUid());
 
             db.collection("users")
@@ -780,27 +905,21 @@ public class MainActivity extends Activity {
                 );
         }
 
-        tile(
-            "Learning Progress",
+        tile("Learning Progress",
             "Demo progress: 0 of 8 lessons",
-            this::learning
-        );
+            this::learning);
 
-        tile(
-            "KYC Status",
+        tile("KYC Status",
             "Current status: " + kycStatus,
-            this::kyc
-        );
+            this::kyc);
 
-        tile(
-            "Wallet",
+        tile("Wallet",
             "No funds held in this demo",
             () -> {
                 start("Wallet");
                 note("Deposits and withdrawals are disabled.");
                 btn("Home",this::showHome);
-            }
-        );
+            });
 
         btn("Logout",() -> {
             firebaseAuth.signOut();
