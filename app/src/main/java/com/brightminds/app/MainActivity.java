@@ -1,3 +1,4 @@
+
 package com.brightminds.app;
 
 import android.app.Activity;
@@ -36,7 +37,11 @@ public class MainActivity extends Activity {
     private static final int NAVY = Color.rgb(20,55,95);
     private static final int BG = Color.rgb(246,251,255);
     private static final int MUTED = Color.rgb(90,110,130);
+
     private static final int PICK_PROFILE_PHOTO = 701;
+    private static final int PICK_NIC_FRONT = 702;
+    private static final int PICK_NIC_BACK = 703;
+    private static final int PICK_SELFIE = 704;
 
     private LinearLayout page;
     private FirebaseAuth firebaseAuth;
@@ -51,6 +56,14 @@ public class MainActivity extends Activity {
 
     private ImageView profileImage;
     private Uri profilePhotoUri;
+
+    private ImageView nicFrontPreview;
+    private ImageView nicBackPreview;
+    private ImageView selfiePreview;
+
+    private Uri nicFrontUri;
+    private Uri nicBackUri;
+    private Uri selfieUri;
 
     @Override
     public void onCreate(Bundle b) {
@@ -723,7 +736,7 @@ public class MainActivity extends Activity {
         btn("Choose Profile Photo",this::chooseProfilePhoto);
 
         note("Photo preview is stored on this phone only.");
-        note("Cloud photo upload requires Firebase Storage setup.");
+        note("Cloud photo upload is not configured.");
 
         EditText displayName = makeField(
             "Your name",
@@ -822,6 +835,35 @@ public class MainActivity extends Activity {
         }
     }
 
+    // PHOTO PICKER
+
+    private void chooseKycPhoto(int requestCode) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.setType("image/*");
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION |
+            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+
+        try {
+            startActivityForResult(intent,requestCode);
+        } catch (Exception e) {
+            toast("Unable to open photo picker");
+        }
+    }
+
+    private ImageView createKycPreview() {
+        ImageView image = new ImageView(this);
+        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        image.setBackgroundColor(Color.WHITE);
+
+        LinearLayout.LayoutParams params =
+            new LinearLayout.LayoutParams(180,130);
+        params.setMargins(0,5,0,10);
+
+        page.addView(image,params);
+        return image;
+    }
+
     @Override
     protected void onActivityResult(
         int requestCode,
@@ -830,22 +872,26 @@ public class MainActivity extends Activity {
     ) {
         super.onActivityResult(requestCode,resultCode,data);
 
-        if (requestCode == PICK_PROFILE_PHOTO &&
-            resultCode == RESULT_OK &&
-            data != null &&
-            data.getData() != null) {
+        if (resultCode != RESULT_OK ||
+            data == null ||
+            data.getData() == null) {
+            return;
+        }
 
-            profilePhotoUri = data.getData();
+        Uri selectedUri = data.getData();
 
-            try {
-                int flags = data.getFlags() &
-                    (Intent.FLAG_GRANT_READ_URI_PERMISSION |
-                     Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        try {
+            int flags = data.getFlags() &
+                (Intent.FLAG_GRANT_READ_URI_PERMISSION |
+                 Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
 
-                getContentResolver().takePersistableUriPermission(
-                    profilePhotoUri,flags
-                );
-            } catch (Exception ignored) { }
+            getContentResolver().takePersistableUriPermission(
+                selectedUri,flags
+            );
+        } catch (Exception ignored) { }
+
+        if (requestCode == PICK_PROFILE_PHOTO) {
+            profilePhotoUri = selectedUri;
 
             FirebaseUser user = firebaseAuth.getCurrentUser();
 
@@ -863,98 +909,152 @@ public class MainActivity extends Activity {
 
             toast("Profile photo selected!");
         }
+
+        else if (requestCode == PICK_NIC_FRONT) {
+            nicFrontUri = selectedUri;
+
+            if (nicFrontPreview != null) {
+                nicFrontPreview.setImageURI(nicFrontUri);
+            }
+
+            toast("Front photo preview selected!");
+        }
+
+        else if (requestCode == PICK_NIC_BACK) {
+            nicBackUri = selectedUri;
+
+            if (nicBackPreview != null) {
+                nicBackPreview.setImageURI(nicBackUri);
+            }
+
+            toast("Back photo preview selected!");
+        }
+
+        else if (requestCode == PICK_SELFIE) {
+            selfieUri = selectedUri;
+
+            if (selfiePreview != null) {
+                selfiePreview.setImageURI(selfieUri);
+            }
+
+            toast("Selfie preview selected!");
+        }
     }
 
-    // KYC DEMO
+    // KYC DEMO FORM
 
     private void kyc() {
+        FirebaseUser user = firebaseAuth.getCurrentUser();
+
+        if (user == null) {
+            showLogin();
+            return;
+        }
+
         start("KYC Verification");
 
-        note("DEMO KYC FORM");
-        note("Do not enter real identity details here.");
-        note("This is not a secure identity verification service.");
+        note("BRIGHT MINDS - DEMO KYC");
+        note("This form is for testing only.");
+        note("Do NOT enter your real NIC number.");
+        note("Do NOT select real identity documents.");
+        note("Photos are previewed on this phone only.");
+        note("No NIC number, phone number or photo is uploaded.");
 
         page.addView(label(
             "Current KYC Status: " + kycStatus,
             18,BLUE,true
         ));
 
+        note("User ID:");
+        note(user.getUid());
+
         EditText name = makeField(
-            "Demo full name",
+            "Demo Full Name",
+            InputType.TYPE_CLASS_TEXT |
+            InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        );
+
+        EditText nic = makeField(
+            "Demo NIC Number - fake test value only",
             InputType.TYPE_CLASS_TEXT
         );
 
-        EditText email = makeField(
-            "Demo email address",
-            InputType.TYPE_CLASS_TEXT |
-            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        EditText phone = makeField(
+            "Demo Phone Number (+94) - fake value only",
+            InputType.TYPE_CLASS_PHONE
         );
 
-        Spinner document = new Spinner(this);
+        note("NIC FRONT PHOTO - DEMO PREVIEW");
 
-        String[] types = {
-            "Select document type",
-            "Passport (demo)",
-            "National ID (demo)",
-            "Driving Licence (demo)"
-        };
+        nicFrontPreview = createKycPreview();
 
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(
-            this,
-            android.R.layout.simple_spinner_item,
-            types
+        btn("Choose NIC Front Demo Image",() ->
+            chooseKycPhoto(PICK_NIC_FRONT)
         );
 
-        adapter.setDropDownViewResource(
-            android.R.layout.simple_spinner_dropdown_item
+        note("NIC BACK PHOTO - DEMO PREVIEW");
+
+        nicBackPreview = createKycPreview();
+
+        btn("Choose NIC Back Demo Image",() ->
+            chooseKycPhoto(PICK_NIC_BACK)
         );
 
-        document.setAdapter(adapter);
-        page.addView(document);
+        note("SELFIE PHOTO - DEMO PREVIEW");
+        note("Choose an existing sample photo. Live selfie verification is not included.");
+
+        selfiePreview = createKycPreview();
+
+        btn("Choose Selfie Demo Image",() ->
+            chooseKycPhoto(PICK_SELFIE)
+        );
 
         CheckBox consent = new CheckBox(this);
-        consent.setText("I agree to submit demo details.");
+        consent.setText(
+            "I understand this is a demo. No real identity information will be submitted."
+        );
         page.addView(consent);
 
         btn("Submit Demo KYC",() -> {
-            FirebaseUser user = firebaseAuth.getCurrentUser();
 
-            if (user == null) {
-                showLogin();
-                return;
-            }
+            String demoName =
+                name.getText().toString().trim();
 
-            String n = name.getText().toString().trim();
-            String e = email.getText().toString().trim();
+            String demoNic =
+                nic.getText().toString().trim();
 
-            if (n.isEmpty() || e.isEmpty()) {
-                toast("Enter demo name and email");
-                return;
-            }
+            String demoPhone =
+                phone.getText().toString().trim();
 
-            if (document.getSelectedItemPosition() == 0) {
-                toast("Select document type");
+            if (demoName.isEmpty() ||
+                demoNic.isEmpty() ||
+                demoPhone.isEmpty()) {
+                toast("Fill all demo fields");
                 return;
             }
 
             if (!consent.isChecked()) {
-                toast("Please accept consent");
+                toast("Please accept the demo notice");
                 return;
             }
 
-            Map<String,Object> data = new HashMap<>();
-            data.put("uid",user.getUid());
-            data.put("demoName",n);
-            data.put("demoEmail",e);
-            data.put("demoDocument",document.getSelectedItem().toString());
-            data.put("status","Pending");
-            data.put("submittedAt",FieldValue.serverTimestamp());
+            // Only non-sensitive demo status is saved.
+            // NIC, phone and image data are NOT saved.
 
-            db.collection("kyc").document(user.getUid())
-                .set(data,SetOptions.merge())
+            Map<String,Object> demoData = new HashMap<>();
+
+            demoData.put("uid",user.getUid());
+            demoData.put("status","Pending");
+            demoData.put("demoOnly",true);
+            demoData.put("submittedAt",
+                FieldValue.serverTimestamp());
+
+            db.collection("kyc")
+                .document(user.getUid())
+                .set(demoData,SetOptions.merge())
                 .addOnSuccessListener(v -> {
                     kycStatus = "Pending";
-                    toast("Demo KYC saved!");
+                    toast("Demo KYC submitted!");
                     kyc();
                 })
                 .addOnFailureListener(err ->
@@ -1052,4 +1152,4 @@ public class MainActivity extends Activity {
             showHome();
         }
     }
-        }
+}
