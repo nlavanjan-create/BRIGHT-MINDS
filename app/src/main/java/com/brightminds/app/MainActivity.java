@@ -605,6 +605,14 @@ public class MainActivity extends Activity {
         tile("Copy Trading",
             "Understand providers and risks",
             this::copy);
+        
+        tile("Trading Dashboard",
+    "Chart preview • 30m / 2H / 4H / 6H",
+    this::trading);
+
+        tile("AI Signal Center",
+    "Gold + Forex • Demo BUY / SELL analysis",
+    this::signalCenter);
 
         tile("My Account",
             "Member profile and learning progress",
