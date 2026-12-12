@@ -1,4 +1,3 @@
-
 package com.brightminds.app;
 
 import android.app.Activity;
@@ -10,11 +9,13 @@ import android.graphics.Paint;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.view.View;
+import android.view.Gravity;
 import android.widget.*;
 import android.text.InputType;
 
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.auth.UserProfileChangeRequest;
 import com.google.firebase.auth.PhoneAuthProvider;
 import com.google.firebase.auth.PhoneAuthCredential;
 import com.google.firebase.auth.PhoneAuthOptions;
@@ -22,7 +23,6 @@ import com.google.firebase.auth.PhoneAuthProvider.ForceResendingToken;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.SetOptions;
-
 import com.google.firebase.FirebaseException;
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
 
@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
     private static final int NAVY = Color.rgb(20,55,95);
     private static final int BG = Color.rgb(246,251,255);
     private static final int MUTED = Color.rgb(90,110,130);
+    private static final int PICK_PROFILE_PHOTO = 701;
 
     private LinearLayout page;
     private FirebaseAuth firebaseAuth;
@@ -43,12 +44,11 @@ public class MainActivity extends Activity {
 
     private String kycStatus = "Not submitted";
     private String timeframe = "30m";
-
     private String verificationId;
     private String pendingPhoneNumber;
     private ForceResendingToken resendToken;
     private boolean phoneRegistration;
-    private static final int PICK_PROFILE_PHOTO = 701;
+
     private ImageView profileImage;
     private Uri profilePhotoUri;
 
@@ -75,9 +75,7 @@ public class MainActivity extends Activity {
         t.setTextColor(color);
         t.setPadding(0,7,0,7);
 
-        if (bold) {
-            t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        }
+        if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
 
         return t;
     }
@@ -109,8 +107,7 @@ public class MainActivity extends Activity {
         page.addView(label(heading,22,NAVY,true));
 
         scroll.addView(page);
-        root.addView(scroll,
-            new LinearLayout.LayoutParams(-1,0,1));
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
 
         setContentView(root);
     }
@@ -121,16 +118,13 @@ public class MainActivity extends Activity {
         b.setAllCaps(false);
         b.setTextColor(Color.WHITE);
         b.setTextSize(15);
-
         b.setBackgroundTintList(
             android.content.res.ColorStateList.valueOf(BLUE)
         );
-
         b.setOnClickListener(v -> action.run());
 
         LinearLayout.LayoutParams p =
             new LinearLayout.LayoutParams(-1,-2);
-
         p.setMargins(0,5,0,5);
         page.addView(b,p);
     }
@@ -143,12 +137,10 @@ public class MainActivity extends Activity {
 
         box.addView(label(title,17,BLUE,true));
         box.addView(label(desc,13,MUTED,false));
-
         box.setOnClickListener(v -> action.run());
 
         LinearLayout.LayoutParams p =
             new LinearLayout.LayoutParams(-1,-2);
-
         p.setMargins(0,5,0,5);
         page.addView(box,p);
     }
@@ -158,10 +150,7 @@ public class MainActivity extends Activity {
         e.setSingleLine(true);
         e.setHint(hint);
         e.setInputType(type);
-
-        page.addView(e,
-            new LinearLayout.LayoutParams(-1,-2));
-
+        page.addView(e,new LinearLayout.LayoutParams(-1,-2));
         return e;
     }
 
@@ -169,18 +158,17 @@ public class MainActivity extends Activity {
         page.addView(label(s,14,Color.DKGRAY,false));
     }
 
-    private void toast(String message) {
-        Toast.makeText(this,message,Toast.LENGTH_LONG).show();
+    private void toast(String s) {
+        Toast.makeText(this,s,Toast.LENGTH_LONG).show();
     }
 
     private String errorMessage(Exception e) {
-        if (e == null || e.getMessage() == null) {
-            return "Please try again.";
-        }
-        return e.getMessage();
+        return e == null || e.getMessage() == null
+            ? "Please try again."
+            : e.getMessage();
     }
 
-    // FIRESTORE USER PROFILE
+    // USER PROFILE
 
     private void ensureUserProfile() {
         FirebaseUser user = firebaseAuth.getCurrentUser();
@@ -192,11 +180,8 @@ public class MainActivity extends Activity {
 
         String uid = user.getUid();
 
-        db.collection("users")
-            .document(uid)
-            .get()
+        db.collection("users").document(uid).get()
             .addOnSuccessListener(snapshot -> {
-
                 if (snapshot.exists()) {
                     showHome();
                     return;
@@ -208,15 +193,13 @@ public class MainActivity extends Activity {
                 profile.put("phoneNumber",user.getPhoneNumber());
                 profile.put("createdAt",FieldValue.serverTimestamp());
 
-                db.collection("users")
-                    .document(uid)
-                    .set(profile)
+                db.collection("users").document(uid).set(profile)
                     .addOnSuccessListener(v -> {
                         toast("Profile saved!");
                         showHome();
                     })
                     .addOnFailureListener(e -> {
-                        toast("Profile save failed: " + errorMessage(e));
+                        toast(errorMessage(e));
                         showHome();
                     });
             })
@@ -226,7 +209,7 @@ public class MainActivity extends Activity {
             });
     }
 
-    // EMAIL LOGIN
+    // LOGIN
 
     private void showLogin() {
         start("Welcome to BRIGHT MINDS");
@@ -244,7 +227,7 @@ public class MainActivity extends Activity {
             InputType.TYPE_TEXT_VARIATION_PASSWORD
         );
 
-        btn("Login", () -> {
+        btn("Login",() -> {
             String e = email.getText().toString().trim();
             String p = password.getText().toString();
 
@@ -254,7 +237,7 @@ public class MainActivity extends Activity {
             }
 
             firebaseAuth.signInWithEmailAndPassword(e,p)
-                .addOnCompleteListener(this, task -> {
+                .addOnCompleteListener(this,task -> {
                     if (task.isSuccessful()) {
                         toast("Login successful!");
                         ensureUserProfile();
@@ -265,16 +248,15 @@ public class MainActivity extends Activity {
                 });
         });
 
-        btn("Login with Phone OTP", () -> showPhoneAuth(false));
-        btn("Create New Account", this::showRegister);
-        btn("Forgot Password?", this::showForgotPassword);
+        btn("Login with Phone OTP",() -> showPhoneAuth(false));
+        btn("Create New Account",this::showRegister);
+        btn("Forgot Password?",this::showForgotPassword);
     }
 
-    // EMAIL REGISTER
+    // REGISTER
 
     private void showRegister() {
         start("Create New Account");
-        note("Join BRIGHT MINDS");
 
         EditText email = makeField(
             "Email address",
@@ -283,7 +265,7 @@ public class MainActivity extends Activity {
         );
 
         EditText password = makeField(
-            "Create password (minimum 6 characters)",
+            "Create password",
             InputType.TYPE_CLASS_TEXT |
             InputType.TYPE_TEXT_VARIATION_PASSWORD
         );
@@ -294,7 +276,7 @@ public class MainActivity extends Activity {
             InputType.TYPE_TEXT_VARIATION_PASSWORD
         );
 
-        btn("Register", () -> {
+        btn("Register",() -> {
             String e = email.getText().toString().trim();
             String p = password.getText().toString();
             String c = confirm.getText().toString();
@@ -315,7 +297,7 @@ public class MainActivity extends Activity {
             }
 
             firebaseAuth.createUserWithEmailAndPassword(e,p)
-                .addOnCompleteListener(this, task -> {
+                .addOnCompleteListener(this,task -> {
                     if (task.isSuccessful()) {
                         toast("Account created!");
                         ensureUserProfile();
@@ -326,11 +308,11 @@ public class MainActivity extends Activity {
                 });
         });
 
-        btn("Register with Phone OTP", () -> showPhoneAuth(true));
+        btn("Register with Phone OTP",() -> showPhoneAuth(true));
         btn("Back to Login",this::showLogin);
     }
 
-    // PHONE OTP REGISTER AND LOGIN
+    // PHONE OTP
 
     private void showPhoneAuth(boolean registration) {
         phoneRegistration = registration;
@@ -347,95 +329,82 @@ public class MainActivity extends Activity {
             InputType.TYPE_CLASS_PHONE
         );
 
-        btn("Send OTP", () -> {
+        btn("Send OTP",() -> {
             String number = phone.getText().toString().trim();
 
             if (!number.matches("^\\+[1-9][0-9]{7,14}$")) {
-                toast("Enter a valid number with country code. Example: +94771234567");
+                toast("Enter a valid number with country code");
                 return;
             }
 
             pendingPhoneNumber = number;
             resendToken = null;
-
-            startPhoneVerification(number, null);
+            startPhoneVerification(number,null);
         });
 
-        btn("Back", registration ? this::showRegister : this::showLogin);
+        btn("Back",registration ? this::showRegister : this::showLogin);
     }
 
     private void startPhoneVerification(
         String phoneNumber,
         ForceResendingToken token
     ) {
-        toast("Requesting OTP. Please wait...");
+        toast("Requesting OTP...");
 
         PhoneAuthProvider.OnVerificationStateChangedCallbacks callbacks =
             new PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
 
-                @Override
-                public void onVerificationCompleted(
-                    PhoneAuthCredential credential
-                ) {
-                    toast("Phone verified automatically!");
-                    signInWithPhoneCredential(credential);
-                }
+            @Override
+            public void onVerificationCompleted(
+                PhoneAuthCredential credential
+            ) {
+                toast("Phone verified automatically!");
+                signInWithPhoneCredential(credential);
+            }
 
-                @Override
-                public void onVerificationFailed(FirebaseException e) {
-                    toast("OTP failed: " + errorMessage(e));
-                }
+            @Override
+            public void onVerificationFailed(FirebaseException e) {
+                toast("OTP failed: " + errorMessage(e));
+            }
 
-                @Override
-                public void onCodeSent(
-                    String id,
-                    ForceResendingToken newToken
-                ) {
-                    verificationId = id;
-                    resendToken = newToken;
-
-                    toast("OTP sent successfully!");
-                    showOtpVerification();
-                }
-            };
+            @Override
+            public void onCodeSent(
+                String id,
+                ForceResendingToken newToken
+            ) {
+                verificationId = id;
+                resendToken = newToken;
+                toast("OTP sent successfully!");
+                showOtpVerification();
+            }
+        };
 
         PhoneAuthOptions.Builder builder =
             PhoneAuthOptions.newBuilder(firebaseAuth)
                 .setPhoneNumber(phoneNumber)
-                .setTimeout(60L, TimeUnit.SECONDS)
+                .setTimeout(60L,TimeUnit.SECONDS)
                 .setActivity(this)
                 .setCallbacks(callbacks);
 
-        if (token != null) {
-            builder.setForceResendingToken(token);
-        }
+        if (token != null) builder.setForceResendingToken(token);
 
         PhoneAuthProvider.verifyPhoneNumber(builder.build());
     }
 
-    // OTP ENTRY SCREEN
-
     private void showOtpVerification() {
         start("Verify Phone Number");
-
         note("OTP sent to: " + pendingPhoneNumber);
-        note("Enter the 6-digit verification code.");
 
         EditText otp = makeField(
             "Enter 6-digit OTP",
             InputType.TYPE_CLASS_NUMBER
         );
 
-        btn("Verify OTP", () -> {
+        btn("Verify OTP",() -> {
             String code = otp.getText().toString().trim();
 
-            if (code.length() != 6) {
-                toast("Enter the 6-digit OTP");
-                return;
-            }
-
-            if (verificationId == null) {
-                toast("Please request OTP again");
+            if (code.length() != 6 || verificationId == null) {
+                toast("Enter a valid 6-digit OTP");
                 return;
             }
 
@@ -445,43 +414,30 @@ public class MainActivity extends Activity {
             signInWithPhoneCredential(credential);
         });
 
-        btn("Resend OTP", () -> {
-            if (pendingPhoneNumber == null) {
-                toast("Enter your phone number again");
-                showPhoneAuth(phoneRegistration);
-                return;
+        btn("Resend OTP",() -> {
+            if (pendingPhoneNumber != null) {
+                startPhoneVerification(pendingPhoneNumber,resendToken);
             }
-
-            startPhoneVerification(
-                pendingPhoneNumber,
-                resendToken
-            );
         });
 
-        btn("Change Phone Number", () ->
-            showPhoneAuth(phoneRegistration));
+        btn("Change Phone Number",() -> showPhoneAuth(phoneRegistration));
     }
-
-    // COMPLETE PHONE SIGN IN
 
     private void signInWithPhoneCredential(
         PhoneAuthCredential credential
     ) {
         firebaseAuth.signInWithCredential(credential)
-            .addOnCompleteListener(this, task -> {
-
+            .addOnCompleteListener(this,task -> {
                 if (task.isSuccessful()) {
                     verificationId = null;
                     resendToken = null;
-
-                    toast("Phone verified! Login successful.");
+                    toast("Phone verified!");
                     ensureUserProfile();
-
                 } else {
                     Exception e = task.getException();
 
                     if (e instanceof FirebaseAuthInvalidCredentialsException) {
-                        toast("Invalid OTP. Please try again.");
+                        toast("Invalid OTP");
                     } else {
                         toast("Phone login failed: " + errorMessage(e));
                     }
@@ -493,7 +449,6 @@ public class MainActivity extends Activity {
 
     private void showForgotPassword() {
         start("Reset Password");
-        note("Enter your registered email address.");
 
         EditText email = makeField(
             "Email address",
@@ -501,7 +456,7 @@ public class MainActivity extends Activity {
             InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
         );
 
-        btn("Send Reset Email", () -> {
+        btn("Send Reset Email",() -> {
             String e = email.getText().toString().trim();
 
             if (e.isEmpty()) {
@@ -510,12 +465,11 @@ public class MainActivity extends Activity {
             }
 
             firebaseAuth.sendPasswordResetEmail(e)
-                .addOnCompleteListener(this, task -> {
+                .addOnCompleteListener(this,task -> {
                     if (task.isSuccessful()) {
                         toast("Password reset email sent");
                     } else {
-                        toast("Reset failed: " +
-                            errorMessage(task.getException()));
+                        toast(errorMessage(task.getException()));
                     }
                 });
         });
@@ -523,7 +477,7 @@ public class MainActivity extends Activity {
         btn("Back to Login",this::showLogin);
     }
 
-    // HOME DASHBOARD
+    // HOME
 
     private void showHome() {
         start("Welcome to BRIGHT MINDS");
@@ -531,12 +485,10 @@ public class MainActivity extends Activity {
         FirebaseUser user = firebaseAuth.getCurrentUser();
 
         if (user != null) {
-            if (user.getPhoneNumber() != null) {
-                note("Phone: " + user.getPhoneNumber());
-            } else {
-                note("Account: " + user.getEmail());
-            }
-
+            note("Account: " +
+                (user.getEmail() != null
+                    ? user.getEmail()
+                    : user.getPhoneNumber()));
             loadKycStatus();
         }
 
@@ -561,6 +513,10 @@ public class MainActivity extends Activity {
             "Member profile and learning progress",
             this::member);
 
+        tile("Edit Profile",
+            "Update your name, country, bio and photo",
+            this::showEditProfile);
+
         tile("KYC Verification",
             "Status: " + kycStatus,
             this::kyc);
@@ -572,37 +528,26 @@ public class MainActivity extends Activity {
         note("DEMO MODE — no real trades or funds.");
         note("Forex and CFD trading involve substantial risk.");
 
-        btn("Logout", () -> {
+        btn("Logout",() -> {
             firebaseAuth.signOut();
             kycStatus = "Not submitted";
-            toast("Logged out");
             showLogin();
         });
     }
 
-    // LOAD KYC STATUS
-
     private void loadKycStatus() {
         FirebaseUser user = firebaseAuth.getCurrentUser();
-
         if (user == null) return;
 
-        db.collection("kyc")
-            .document(user.getUid())
-            .get()
+        db.collection("kyc").document(user.getUid()).get()
             .addOnSuccessListener(snapshot -> {
                 if (snapshot.exists()) {
                     String status = snapshot.getString("status");
-                    if (status != null) {
-                        kycStatus = status;
-                    }
+                    if (status != null) kycStatus = status;
                 } else {
                     kycStatus = "Not submitted";
                 }
-            })
-            .addOnFailureListener(e ->
-                toast("KYC status loading failed: " + errorMessage(e))
-            );
+            });
     }
 
     // LEARNING
@@ -614,23 +559,23 @@ public class MainActivity extends Activity {
             {"01 What is Forex?","Exchange of one currency for another."},
             {"02 Currency pairs","Major, minor and exotic pairs."},
             {"03 Pips and spreads","Understand trading costs."},
-            {"04 Candlestick charts","Learn open, high, low and close."},
+            {"04 Candlestick charts","Open, high, low and close."},
             {"05 Trends and levels","Support and resistance."},
             {"06 Risk management","Position sizing and drawdown."},
             {"07 Trading psychology","Build a trading plan."},
             {"08 Demo practice","Practice before risking money."}
         };
 
-        for (String[] l : lessons) {
-            page.addView(label(l[0],17,BLUE,true));
-            note(l[1]);
+        for (String[] lesson : lessons) {
+            page.addView(label(lesson[0],17,BLUE,true));
+            note(lesson[1]);
         }
 
         note("Educational content only.");
         btn("Home",this::showHome);
     }
 
-    // TRADING
+    // TRADING DASHBOARD
 
     private void trading() {
         start("Trading Dashboard");
@@ -655,8 +600,7 @@ public class MainActivity extends Activity {
                 trading();
             });
 
-            row.addView(b,
-                new LinearLayout.LayoutParams(0,-2,1));
+            row.addView(b,new LinearLayout.LayoutParams(0,-2,1));
         }
 
         page.addView(row);
@@ -712,9 +656,9 @@ public class MainActivity extends Activity {
                 float x2=(i+1)*dx;
                 float y2=vals[i]*h;
 
-                p.setColor(
-                    vals[i]<prev ? 0xff16a56a : 0xffdf5b5b
-                );
+                p.setColor(vals[i]<prev
+                    ? 0xff16a56a
+                    : 0xffdf5b5b);
 
                 p.setStrokeWidth(5);
                 c.drawLine(x1,y1,x2,y2,p);
@@ -742,7 +686,186 @@ public class MainActivity extends Activity {
         btn("Home",this::showHome);
     }
 
-    // KYC - DEMO SUBMISSION TO FIRESTORE
+    // EDIT PROFILE
+
+    private void showEditProfile() {
+        FirebaseUser user = firebaseAuth.getCurrentUser();
+
+        if (user == null) {
+            showLogin();
+            return;
+        }
+
+        start("Edit My Profile");
+
+        profileImage = new ImageView(this);
+        profileImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
+
+        LinearLayout.LayoutParams imageParams =
+            new LinearLayout.LayoutParams(180,180);
+        imageParams.gravity = Gravity.CENTER;
+        imageParams.setMargins(0,10,0,10);
+
+        page.addView(profileImage,imageParams);
+
+        String savedPhoto = getPreferences(MODE_PRIVATE)
+            .getString("profile_photo_" + user.getUid(),null);
+
+        if (savedPhoto != null) {
+            try {
+                profilePhotoUri = Uri.parse(savedPhoto);
+                profileImage.setImageURI(profilePhotoUri);
+            } catch (Exception ignored) {
+                profilePhotoUri = null;
+            }
+        }
+
+        btn("Choose Profile Photo",this::chooseProfilePhoto);
+
+        note("Photo preview is stored on this phone only.");
+        note("Cloud photo upload requires Firebase Storage setup.");
+
+        EditText displayName = makeField(
+            "Your name",
+            InputType.TYPE_CLASS_TEXT |
+            InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        );
+
+        EditText country = makeField(
+            "Country",
+            InputType.TYPE_CLASS_TEXT |
+            InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        );
+
+        EditText bio = new EditText(this);
+        bio.setHint("Short bio");
+        bio.setMinLines(3);
+        bio.setGravity(Gravity.TOP);
+        bio.setInputType(InputType.TYPE_CLASS_TEXT |
+            InputType.TYPE_TEXT_FLAG_MULTI_LINE |
+            InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+
+        page.addView(bio,new LinearLayout.LayoutParams(-1,-2));
+
+        note("Email: " + user.getEmail());
+        note("Phone: " + user.getPhoneNumber());
+
+        db.collection("users").document(user.getUid()).get()
+            .addOnSuccessListener(snapshot -> {
+                if (snapshot.exists()) {
+                    String name = snapshot.getString("displayName");
+                    String savedCountry = snapshot.getString("country");
+                    String savedBio = snapshot.getString("bio");
+
+                    if (name != null) displayName.setText(name);
+                    else if (user.getDisplayName() != null)
+                        displayName.setText(user.getDisplayName());
+
+                    if (savedCountry != null) country.setText(savedCountry);
+                    if (savedBio != null) bio.setText(savedBio);
+                } else if (user.getDisplayName() != null) {
+                    displayName.setText(user.getDisplayName());
+                }
+            });
+
+        btn("Save Profile",() -> {
+            String name = displayName.getText().toString().trim();
+            String userCountry = country.getText().toString().trim();
+            String userBio = bio.getText().toString().trim();
+
+            if (name.isEmpty()) {
+                toast("Please enter your name");
+                return;
+            }
+
+            Map<String,Object> profile = new HashMap<>();
+            profile.put("uid",user.getUid());
+            profile.put("displayName",name);
+            profile.put("country",userCountry);
+            profile.put("bio",userBio);
+            profile.put("updatedAt",FieldValue.serverTimestamp());
+
+            db.collection("users").document(user.getUid())
+                .set(profile,SetOptions.merge())
+                .addOnSuccessListener(v -> {
+                    UserProfileChangeRequest request =
+                        new UserProfileChangeRequest.Builder()
+                            .setDisplayName(name)
+                            .build();
+
+                    user.updateProfile(request)
+                        .addOnCompleteListener(task -> {
+                            toast("Profile saved successfully!");
+                            member();
+                        });
+                })
+                .addOnFailureListener(e ->
+                    toast("Profile save failed: " + errorMessage(e))
+                );
+        });
+
+        btn("Back to My Account",this::member);
+        btn("Home",this::showHome);
+    }
+
+    private void chooseProfilePhoto() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.setType("image/*");
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION |
+            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+
+        try {
+            startActivityForResult(intent,PICK_PROFILE_PHOTO);
+        } catch (Exception e) {
+            toast("Unable to open photo picker");
+        }
+    }
+
+    @Override
+    protected void onActivityResult(
+        int requestCode,
+        int resultCode,
+        Intent data
+    ) {
+        super.onActivityResult(requestCode,resultCode,data);
+
+        if (requestCode == PICK_PROFILE_PHOTO &&
+            resultCode == RESULT_OK &&
+            data != null &&
+            data.getData() != null) {
+
+            profilePhotoUri = data.getData();
+
+            try {
+                int flags = data.getFlags() &
+                    (Intent.FLAG_GRANT_READ_URI_PERMISSION |
+                     Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+
+                getContentResolver().takePersistableUriPermission(
+                    profilePhotoUri,flags
+                );
+            } catch (Exception ignored) { }
+
+            FirebaseUser user = firebaseAuth.getCurrentUser();
+
+            if (user != null) {
+                getPreferences(MODE_PRIVATE).edit()
+                    .putString(
+                        "profile_photo_" + user.getUid(),
+                        profilePhotoUri.toString()
+                    ).apply();
+            }
+
+            if (profileImage != null) {
+                profileImage.setImageURI(profilePhotoUri);
+            }
+
+            toast("Profile photo selected!");
+        }
+    }
+
+    // KYC DEMO
 
     private void kyc() {
         start("KYC Verification");
@@ -793,11 +916,10 @@ public class MainActivity extends Activity {
         consent.setText("I agree to submit demo details.");
         page.addView(consent);
 
-        btn("Submit Demo KYC", () -> {
+        btn("Submit Demo KYC",() -> {
             FirebaseUser user = firebaseAuth.getCurrentUser();
 
             if (user == null) {
-                toast("Please login first");
                 showLogin();
                 return;
             }
@@ -828,12 +950,11 @@ public class MainActivity extends Activity {
             data.put("status","Pending");
             data.put("submittedAt",FieldValue.serverTimestamp());
 
-            db.collection("kyc")
-                .document(user.getUid())
-                .set(data, SetOptions.merge())
+            db.collection("kyc").document(user.getUid())
+                .set(data,SetOptions.merge())
                 .addOnSuccessListener(v -> {
                     kycStatus = "Pending";
-                    toast("Demo KYC saved to Firestore");
+                    toast("Demo KYC saved!");
                     kyc();
                 })
                 .addOnFailureListener(err ->
@@ -852,7 +973,6 @@ public class MainActivity extends Activity {
         note("ADMIN PREVIEW ONLY");
         note("This screen does not grant administrator access.");
         note("User approvals require a trusted server.");
-        note("KYC decisions must be made through secure admin tools.");
 
         tile("KYC Review",
             "Secure admin review is not configured yet",
@@ -883,7 +1003,7 @@ public class MainActivity extends Activity {
         btn("Back to Admin",this::admin);
     }
 
-    // MEMBER ACCOUNT
+    // MEMBER DASHBOARD
 
     private void member() {
         start("Member Dashboard");
@@ -891,24 +1011,13 @@ public class MainActivity extends Activity {
         FirebaseUser user = firebaseAuth.getCurrentUser();
 
         if (user != null) {
+            note("Name: " + user.getDisplayName());
             note("Email: " + user.getEmail());
             note("Phone: " + user.getPhoneNumber());
             note("User ID: " + user.getUid());
-
-            db.collection("users")
-                .document(user.getUid())
-                .get()
-                .addOnSuccessListener(snapshot -> {
-                    if (snapshot.exists()) {
-                        note("Profile: Saved in Firestore");
-                    } else {
-                        note("Profile: Not found");
-                    }
-                })
-                .addOnFailureListener(e ->
-                    toast("Profile loading failed")
-                );
         }
+
+        btn("Edit Profile",this::showEditProfile);
 
         tile("Learning Progress",
             "Demo progress: 0 of 8 lessons",
@@ -929,7 +1038,6 @@ public class MainActivity extends Activity {
         btn("Logout",() -> {
             firebaseAuth.signOut();
             kycStatus = "Not submitted";
-            toast("Logged out");
             showLogin();
         });
 
@@ -944,4 +1052,4 @@ public class MainActivity extends Activity {
             showHome();
         }
     }
-}
+        }
