@@ -24,8 +24,10 @@ import com.google.firebase.auth.PhoneAuthProvider.ForceResendingToken;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.SetOptions;
+
 import com.google.firebase.FirebaseException;
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
+import com.google.firebase.firestore.DocumentSnapshot;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -44,13 +46,16 @@ public class MainActivity extends Activity {
     private static final int PICK_SELFIE = 704;
 
     private LinearLayout page;
+
     private FirebaseAuth firebaseAuth;
     private FirebaseFirestore db;
 
     private String kycStatus = "Not submitted";
     private String timeframe = "30m";
+
     private String verificationId;
     private String pendingPhoneNumber;
+
     private ForceResendingToken resendToken;
     private boolean phoneRegistration;
 
@@ -81,19 +86,25 @@ public class MainActivity extends Activity {
 
     // COMMON UI
 
-    private TextView label(String s, int size, int color, boolean bold) {
+    private TextView label(
+        String s, int size, int color, boolean bold
+    ) {
         TextView t = new TextView(this);
+
         t.setText(s);
         t.setTextSize(size);
         t.setTextColor(color);
         t.setPadding(0,7,0,7);
 
-        if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        if (bold) {
+            t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        }
 
         return t;
     }
 
     private void start(String heading) {
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(1);
         root.setBackgroundColor(BG);
@@ -103,7 +114,10 @@ public class MainActivity extends Activity {
         header.setPadding(20,15,20,13);
         header.setBackgroundColor(Color.WHITE);
 
-        header.addView(label("BRIGHT MINDS",26,BLUE,true));
+        header.addView(label(
+            "BRIGHT MINDS",26,BLUE,true
+        ));
+
         header.addView(label(
             "TRADING ACADEMY  •  LEARN  •  TRADE  •  GROW",
             11,NAVY,true
@@ -117,53 +131,81 @@ public class MainActivity extends Activity {
         page.setOrientation(1);
         page.setPadding(20,16,20,24);
 
-        page.addView(label(heading,22,NAVY,true));
+        page.addView(label(
+            heading,22,NAVY,true
+        ));
 
         scroll.addView(page);
-        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+
+        root.addView(
+            scroll,
+            new LinearLayout.LayoutParams(-1,0,1)
+        );
 
         setContentView(root);
     }
 
-    private void btn(String title, Runnable action) {
+    private void btn(String title,Runnable action) {
+
         Button b = new Button(this);
+
         b.setText(title);
         b.setAllCaps(false);
         b.setTextColor(Color.WHITE);
         b.setTextSize(15);
+
         b.setBackgroundTintList(
             android.content.res.ColorStateList.valueOf(BLUE)
         );
+
         b.setOnClickListener(v -> action.run());
 
         LinearLayout.LayoutParams p =
             new LinearLayout.LayoutParams(-1,-2);
+
         p.setMargins(0,5,0,5);
+
         page.addView(b,p);
     }
 
-    private void tile(String title, String desc, Runnable action) {
+    private void tile(
+        String title,
+        String desc,
+        Runnable action
+    ) {
+
         LinearLayout box = new LinearLayout(this);
+
         box.setOrientation(1);
         box.setPadding(14,10,14,10);
         box.setBackgroundColor(Color.WHITE);
 
         box.addView(label(title,17,BLUE,true));
         box.addView(label(desc,13,MUTED,false));
+
         box.setOnClickListener(v -> action.run());
 
         LinearLayout.LayoutParams p =
             new LinearLayout.LayoutParams(-1,-2);
+
         p.setMargins(0,5,0,5);
+
         page.addView(box,p);
     }
 
-    private EditText makeField(String hint, int type) {
+    private EditText makeField(String hint,int type) {
+
         EditText e = new EditText(this);
+
         e.setSingleLine(true);
         e.setHint(hint);
         e.setInputType(type);
-        page.addView(e,new LinearLayout.LayoutParams(-1,-2));
+
+        page.addView(
+            e,
+            new LinearLayout.LayoutParams(-1,-2)
+        );
+
         return e;
     }
 
@@ -176,6 +218,7 @@ public class MainActivity extends Activity {
     }
 
     private String errorMessage(Exception e) {
+
         return e == null || e.getMessage() == null
             ? "Please try again."
             : e.getMessage();
@@ -184,6 +227,7 @@ public class MainActivity extends Activity {
     // USER PROFILE
 
     private void ensureUserProfile() {
+
         FirebaseUser user = firebaseAuth.getCurrentUser();
 
         if (user == null) {
@@ -195,12 +239,14 @@ public class MainActivity extends Activity {
 
         db.collection("users").document(uid).get()
             .addOnSuccessListener(snapshot -> {
+
                 if (snapshot.exists()) {
                     showHome();
                     return;
                 }
 
                 Map<String,Object> profile = new HashMap<>();
+
                 profile.put("uid",uid);
                 profile.put("email",user.getEmail());
                 profile.put("phoneNumber",user.getPhoneNumber());
@@ -225,7 +271,9 @@ public class MainActivity extends Activity {
     // LOGIN
 
     private void showLogin() {
+
         start("Welcome to BRIGHT MINDS");
+
         note("Login to your account");
 
         EditText email = makeField(
@@ -241,6 +289,7 @@ public class MainActivity extends Activity {
         );
 
         btn("Login",() -> {
+
             String e = email.getText().toString().trim();
             String p = password.getText().toString();
 
@@ -251,6 +300,7 @@ public class MainActivity extends Activity {
 
             firebaseAuth.signInWithEmailAndPassword(e,p)
                 .addOnCompleteListener(this,task -> {
+
                     if (task.isSuccessful()) {
                         toast("Login successful!");
                         ensureUserProfile();
@@ -269,6 +319,7 @@ public class MainActivity extends Activity {
     // REGISTER
 
     private void showRegister() {
+
         start("Create New Account");
 
         EditText email = makeField(
@@ -290,6 +341,7 @@ public class MainActivity extends Activity {
         );
 
         btn("Register",() -> {
+
             String e = email.getText().toString().trim();
             String p = password.getText().toString();
             String c = confirm.getText().toString();
@@ -311,6 +363,7 @@ public class MainActivity extends Activity {
 
             firebaseAuth.createUserWithEmailAndPassword(e,p)
                 .addOnCompleteListener(this,task -> {
+
                     if (task.isSuccessful()) {
                         toast("Account created!");
                         ensureUserProfile();
@@ -328,6 +381,7 @@ public class MainActivity extends Activity {
     // PHONE OTP
 
     private void showPhoneAuth(boolean registration) {
+
         phoneRegistration = registration;
 
         start(registration
@@ -343,6 +397,7 @@ public class MainActivity extends Activity {
         );
 
         btn("Send OTP",() -> {
+
             String number = phone.getText().toString().trim();
 
             if (!number.matches("^\\+[1-9][0-9]{7,14}$")) {
@@ -352,16 +407,20 @@ public class MainActivity extends Activity {
 
             pendingPhoneNumber = number;
             resendToken = null;
+
             startPhoneVerification(number,null);
         });
 
-        btn("Back",registration ? this::showRegister : this::showLogin);
+        btn("Back",registration
+            ? this::showRegister
+            : this::showLogin);
     }
 
     private void startPhoneVerification(
         String phoneNumber,
         ForceResendingToken token
     ) {
+
         toast("Requesting OTP...");
 
         PhoneAuthProvider.OnVerificationStateChangedCallbacks callbacks =
@@ -387,7 +446,9 @@ public class MainActivity extends Activity {
             ) {
                 verificationId = id;
                 resendToken = newToken;
+
                 toast("OTP sent successfully!");
+
                 showOtpVerification();
             }
         };
@@ -399,13 +460,17 @@ public class MainActivity extends Activity {
                 .setActivity(this)
                 .setCallbacks(callbacks);
 
-        if (token != null) builder.setForceResendingToken(token);
+        if (token != null) {
+            builder.setForceResendingToken(token);
+        }
 
         PhoneAuthProvider.verifyPhoneNumber(builder.build());
     }
 
     private void showOtpVerification() {
+
         start("Verify Phone Number");
+
         note("OTP sent to: " + pendingPhoneNumber);
 
         EditText otp = makeField(
@@ -414,6 +479,7 @@ public class MainActivity extends Activity {
         );
 
         btn("Verify OTP",() -> {
+
             String code = otp.getText().toString().trim();
 
             if (code.length() != 6 || verificationId == null) {
@@ -428,25 +494,37 @@ public class MainActivity extends Activity {
         });
 
         btn("Resend OTP",() -> {
+
             if (pendingPhoneNumber != null) {
-                startPhoneVerification(pendingPhoneNumber,resendToken);
+                startPhoneVerification(
+                    pendingPhoneNumber,resendToken
+                );
             }
         });
 
-        btn("Change Phone Number",() -> showPhoneAuth(phoneRegistration));
+        btn("Change Phone Number",() ->
+            showPhoneAuth(phoneRegistration)
+        );
     }
 
     private void signInWithPhoneCredential(
         PhoneAuthCredential credential
     ) {
+
         firebaseAuth.signInWithCredential(credential)
             .addOnCompleteListener(this,task -> {
+
                 if (task.isSuccessful()) {
+
                     verificationId = null;
                     resendToken = null;
+
                     toast("Phone verified!");
+
                     ensureUserProfile();
+
                 } else {
+
                     Exception e = task.getException();
 
                     if (e instanceof FirebaseAuthInvalidCredentialsException) {
@@ -461,6 +539,7 @@ public class MainActivity extends Activity {
     // FORGOT PASSWORD
 
     private void showForgotPassword() {
+
         start("Reset Password");
 
         EditText email = makeField(
@@ -470,6 +549,7 @@ public class MainActivity extends Activity {
         );
 
         btn("Send Reset Email",() -> {
+
             String e = email.getText().toString().trim();
 
             if (e.isEmpty()) {
@@ -479,6 +559,7 @@ public class MainActivity extends Activity {
 
             firebaseAuth.sendPasswordResetEmail(e)
                 .addOnCompleteListener(this,task -> {
+
                     if (task.isSuccessful()) {
                         toast("Password reset email sent");
                     } else {
@@ -493,15 +574,18 @@ public class MainActivity extends Activity {
     // HOME
 
     private void showHome() {
+
         start("Welcome to BRIGHT MINDS");
 
         FirebaseUser user = firebaseAuth.getCurrentUser();
 
         if (user != null) {
+
             note("Account: " +
                 (user.getEmail() != null
                     ? user.getEmail()
                     : user.getPhoneNumber()));
+
             loadKycStatus();
         }
 
@@ -535,7 +619,7 @@ public class MainActivity extends Activity {
             this::kyc);
 
         tile("Admin Dashboard",
-            "Admin information preview",
+            "Admin KYC review demo",
             this::admin);
 
         note("DEMO MODE — no real trades or funds.");
@@ -549,14 +633,22 @@ public class MainActivity extends Activity {
     }
 
     private void loadKycStatus() {
+
         FirebaseUser user = firebaseAuth.getCurrentUser();
+
         if (user == null) return;
 
         db.collection("kyc").document(user.getUid()).get()
             .addOnSuccessListener(snapshot -> {
+
                 if (snapshot.exists()) {
+
                     String status = snapshot.getString("status");
-                    if (status != null) kycStatus = status;
+
+                    if (status != null) {
+                        kycStatus = status;
+                    }
+
                 } else {
                     kycStatus = "Not submitted";
                 }
@@ -566,6 +658,7 @@ public class MainActivity extends Activity {
     // LEARNING
 
     private void learning() {
+
         start("Forex Learning Hub");
 
         String[][] lessons = {
@@ -580,17 +673,23 @@ public class MainActivity extends Activity {
         };
 
         for (String[] lesson : lessons) {
-            page.addView(label(lesson[0],17,BLUE,true));
+
+            page.addView(label(
+                lesson[0],17,BLUE,true
+            ));
+
             note(lesson[1]);
         }
 
         note("Educational content only.");
+
         btn("Home",this::showHome);
     }
 
     // TRADING DASHBOARD
 
     private void trading() {
+
         start("Trading Dashboard");
 
         note("ILLUSTRATIVE DATA ONLY");
@@ -599,12 +698,16 @@ public class MainActivity extends Activity {
         note("USD/JPY 150.00");
         note("XAU/USD 2,150.00");
 
-        page.addView(label("Chart timeframe",16,NAVY,true));
+        page.addView(label(
+            "Chart timeframe",16,NAVY,true
+        ));
 
         LinearLayout row = new LinearLayout(this);
 
         for (String tf : new String[]{"30m","2H","4H","6H"}) {
+
             Button b = new Button(this);
+
             b.setText(tf);
             b.setAllCaps(false);
 
@@ -613,7 +716,10 @@ public class MainActivity extends Activity {
                 trading();
             });
 
-            row.addView(b,new LinearLayout.LayoutParams(0,-2,1));
+            row.addView(
+                b,
+                new LinearLayout.LayoutParams(0,-2,1)
+            );
         }
 
         page.addView(row);
@@ -633,16 +739,19 @@ public class MainActivity extends Activity {
     }
 
     private class SampleChart extends View {
+
         Paint p = new Paint(3);
 
         SampleChart() {
             super(MainActivity.this);
+
             setMinimumHeight(220);
             setBackgroundColor(Color.WHITE);
         }
 
         @Override
         protected void onDraw(Canvas c) {
+
             super.onDraw(c);
 
             float w = getWidth();
@@ -664,8 +773,10 @@ public class MainActivity extends Activity {
             float prev = vals[0];
 
             for (int i=1;i<vals.length;i++) {
+
                 float x1=i*dx;
                 float y1=prev*h;
+
                 float x2=(i+1)*dx;
                 float y2=vals[i]*h;
 
@@ -674,19 +785,26 @@ public class MainActivity extends Activity {
                     : 0xffdf5b5b);
 
                 p.setStrokeWidth(5);
+
                 c.drawLine(x1,y1,x2,y2,p);
+
                 prev=vals[i];
             }
 
             p.setColor(MUTED);
             p.setTextSize(12);
-            c.drawText("SAMPLE CHART - NOT LIVE",12,18,p);
+
+            c.drawText(
+                "SAMPLE CHART - NOT LIVE",
+                12,18,p
+            );
         }
     }
 
     // COPY TRADING
 
     private void copy() {
+
         start("Copy Trading");
 
         note("Copy trading mirrors another trader's positions.");
@@ -702,6 +820,7 @@ public class MainActivity extends Activity {
     // EDIT PROFILE
 
     private void showEditProfile() {
+
         FirebaseUser user = firebaseAuth.getCurrentUser();
 
         if (user == null) {
@@ -712,10 +831,14 @@ public class MainActivity extends Activity {
         start("Edit My Profile");
 
         profileImage = new ImageView(this);
-        profileImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
+
+        profileImage.setScaleType(
+            ImageView.ScaleType.CENTER_CROP
+        );
 
         LinearLayout.LayoutParams imageParams =
             new LinearLayout.LayoutParams(180,180);
+
         imageParams.gravity = Gravity.CENTER;
         imageParams.setMargins(0,10,0,10);
 
@@ -725,6 +848,7 @@ public class MainActivity extends Activity {
             .getString("profile_photo_" + user.getUid(),null);
 
         if (savedPhoto != null) {
+
             try {
                 profilePhotoUri = Uri.parse(savedPhoto);
                 profileImage.setImageURI(profilePhotoUri);
@@ -751,37 +875,55 @@ public class MainActivity extends Activity {
         );
 
         EditText bio = new EditText(this);
+
         bio.setHint("Short bio");
         bio.setMinLines(3);
         bio.setGravity(Gravity.TOP);
-        bio.setInputType(InputType.TYPE_CLASS_TEXT |
-            InputType.TYPE_TEXT_FLAG_MULTI_LINE |
-            InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
 
-        page.addView(bio,new LinearLayout.LayoutParams(-1,-2));
+        bio.setInputType(
+            InputType.TYPE_CLASS_TEXT |
+            InputType.TYPE_TEXT_FLAG_MULTI_LINE |
+            InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        );
+
+        page.addView(
+            bio,
+            new LinearLayout.LayoutParams(-1,-2)
+        );
 
         note("Email: " + user.getEmail());
         note("Phone: " + user.getPhoneNumber());
 
         db.collection("users").document(user.getUid()).get()
             .addOnSuccessListener(snapshot -> {
+
                 if (snapshot.exists()) {
+
                     String name = snapshot.getString("displayName");
                     String savedCountry = snapshot.getString("country");
                     String savedBio = snapshot.getString("bio");
 
-                    if (name != null) displayName.setText(name);
-                    else if (user.getDisplayName() != null)
+                    if (name != null) {
+                        displayName.setText(name);
+                    } else if (user.getDisplayName() != null) {
                         displayName.setText(user.getDisplayName());
+                    }
 
-                    if (savedCountry != null) country.setText(savedCountry);
-                    if (savedBio != null) bio.setText(savedBio);
+                    if (savedCountry != null) {
+                        country.setText(savedCountry);
+                    }
+
+                    if (savedBio != null) {
+                        bio.setText(savedBio);
+                    }
+
                 } else if (user.getDisplayName() != null) {
                     displayName.setText(user.getDisplayName());
                 }
             });
 
         btn("Save Profile",() -> {
+
             String name = displayName.getText().toString().trim();
             String userCountry = country.getText().toString().trim();
             String userBio = bio.getText().toString().trim();
@@ -792,6 +934,7 @@ public class MainActivity extends Activity {
             }
 
             Map<String,Object> profile = new HashMap<>();
+
             profile.put("uid",user.getUid());
             profile.put("displayName",name);
             profile.put("country",userCountry);
@@ -801,6 +944,7 @@ public class MainActivity extends Activity {
             db.collection("users").document(user.getUid())
                 .set(profile,SetOptions.merge())
                 .addOnSuccessListener(v -> {
+
                     UserProfileChangeRequest request =
                         new UserProfileChangeRequest.Builder()
                             .setDisplayName(name)
@@ -822,11 +966,16 @@ public class MainActivity extends Activity {
     }
 
     private void chooseProfilePhoto() {
+
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+
         intent.setType("image/*");
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION |
-            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+
+        intent.addFlags(
+            Intent.FLAG_GRANT_READ_URI_PERMISSION |
+            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+        );
 
         try {
             startActivityForResult(intent,PICK_PROFILE_PHOTO);
@@ -835,14 +984,19 @@ public class MainActivity extends Activity {
         }
     }
 
-    // PHOTO PICKER
+    // KYC PHOTO PICKER
 
     private void chooseKycPhoto(int requestCode) {
+
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+
         intent.setType("image/*");
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION |
-            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+
+        intent.addFlags(
+            Intent.FLAG_GRANT_READ_URI_PERMISSION |
+            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+        );
 
         try {
             startActivityForResult(intent,requestCode);
@@ -852,15 +1006,22 @@ public class MainActivity extends Activity {
     }
 
     private ImageView createKycPreview() {
+
         ImageView image = new ImageView(this);
-        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+
+        image.setScaleType(
+            ImageView.ScaleType.CENTER_CROP
+        );
+
         image.setBackgroundColor(Color.WHITE);
 
         LinearLayout.LayoutParams params =
             new LinearLayout.LayoutParams(180,130);
+
         params.setMargins(0,5,0,10);
 
         page.addView(image,params);
+
         return image;
     }
 
@@ -870,6 +1031,7 @@ public class MainActivity extends Activity {
         int resultCode,
         Intent data
     ) {
+
         super.onActivityResult(requestCode,resultCode,data);
 
         if (resultCode != RESULT_OK ||
@@ -881,6 +1043,7 @@ public class MainActivity extends Activity {
         Uri selectedUri = data.getData();
 
         try {
+
             int flags = data.getFlags() &
                 (Intent.FLAG_GRANT_READ_URI_PERMISSION |
                  Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
@@ -888,14 +1051,17 @@ public class MainActivity extends Activity {
             getContentResolver().takePersistableUriPermission(
                 selectedUri,flags
             );
+
         } catch (Exception ignored) { }
 
         if (requestCode == PICK_PROFILE_PHOTO) {
+
             profilePhotoUri = selectedUri;
 
             FirebaseUser user = firebaseAuth.getCurrentUser();
 
             if (user != null) {
+
                 getPreferences(MODE_PRIVATE).edit()
                     .putString(
                         "profile_photo_" + user.getUid(),
@@ -911,6 +1077,7 @@ public class MainActivity extends Activity {
         }
 
         else if (requestCode == PICK_NIC_FRONT) {
+
             nicFrontUri = selectedUri;
 
             if (nicFrontPreview != null) {
@@ -921,6 +1088,7 @@ public class MainActivity extends Activity {
         }
 
         else if (requestCode == PICK_NIC_BACK) {
+
             nicBackUri = selectedUri;
 
             if (nicBackPreview != null) {
@@ -931,6 +1099,7 @@ public class MainActivity extends Activity {
         }
 
         else if (requestCode == PICK_SELFIE) {
+
             selfieUri = selectedUri;
 
             if (selfiePreview != null) {
@@ -944,6 +1113,7 @@ public class MainActivity extends Activity {
     // KYC DEMO FORM
 
     private void kyc() {
+
         FirebaseUser user = firebaseAuth.getCurrentUser();
 
         if (user == null) {
@@ -1010,25 +1180,23 @@ public class MainActivity extends Activity {
         );
 
         CheckBox consent = new CheckBox(this);
+
         consent.setText(
             "I understand this is a demo. No real identity information will be submitted."
         );
+
         page.addView(consent);
 
         btn("Submit Demo KYC",() -> {
 
-            String demoName =
-                name.getText().toString().trim();
-
-            String demoNic =
-                nic.getText().toString().trim();
-
-            String demoPhone =
-                phone.getText().toString().trim();
+            String demoName = name.getText().toString().trim();
+            String demoNic = nic.getText().toString().trim();
+            String demoPhone = phone.getText().toString().trim();
 
             if (demoName.isEmpty() ||
                 demoNic.isEmpty() ||
                 demoPhone.isEmpty()) {
+
                 toast("Fill all demo fields");
                 return;
             }
@@ -1038,23 +1206,22 @@ public class MainActivity extends Activity {
                 return;
             }
 
-            // Only non-sensitive demo status is saved.
-            // NIC, phone and image data are NOT saved.
-
             Map<String,Object> demoData = new HashMap<>();
 
             demoData.put("uid",user.getUid());
             demoData.put("status","Pending");
             demoData.put("demoOnly",true);
-            demoData.put("submittedAt",
-                FieldValue.serverTimestamp());
+            demoData.put("submittedAt",FieldValue.serverTimestamp());
 
             db.collection("kyc")
                 .document(user.getUid())
                 .set(demoData,SetOptions.merge())
                 .addOnSuccessListener(v -> {
+
                     kycStatus = "Pending";
+
                     toast("Demo KYC submitted!");
+
                     kyc();
                 })
                 .addOnFailureListener(err ->
@@ -1065,18 +1232,19 @@ public class MainActivity extends Activity {
         btn("Home",this::showHome);
     }
 
-    // ADMIN PREVIEW
+    // ADMIN DASHBOARD
 
     private void admin() {
+
         start("Admin Dashboard Preview");
 
-        note("ADMIN PREVIEW ONLY");
-        note("This screen does not grant administrator access.");
-        note("User approvals require a trusted server.");
+        note("ADMIN DEMO ONLY");
+        note("This is not secure administrator access.");
+        note("Do not use this for real KYC approvals.");
 
         tile("KYC Review",
-            "Secure admin review is not configured yet",
-            () -> adminDetail("KYC Review"));
+            "View pending demo KYC applications",
+            this::adminKycReview);
 
         tile("User Management",
             "User management preview",
@@ -1093,7 +1261,125 @@ public class MainActivity extends Activity {
         btn("Home",this::showHome);
     }
 
+    // ADMIN KYC REVIEW
+
+    private void adminKycReview() {
+
+        start("KYC Review");
+
+        note("DEMO KYC APPLICATIONS");
+        note("Only demo status and User ID are displayed.");
+        note("NIC numbers, phone numbers and photos are not stored.");
+
+        db.collection("kyc")
+            .whereEqualTo("demoOnly",true)
+            .get()
+            .addOnSuccessListener(snapshot -> {
+
+                if (snapshot.isEmpty()) {
+
+                    note("No demo KYC applications found.");
+
+                    return;
+                }
+
+                for (DocumentSnapshot doc : snapshot.getDocuments()) {
+
+                    String uid = doc.getId();
+
+                    String status = doc.getString("status");
+
+                    if (status == null) {
+                        status = "Unknown";
+                    }
+
+                    LinearLayout box = new LinearLayout(this);
+
+                    box.setOrientation(1);
+                    box.setPadding(14,12,14,12);
+                    box.setBackgroundColor(Color.WHITE);
+
+                    box.addView(label(
+                        "User ID: " + uid,
+                        13,NAVY,true
+                    ));
+
+                    box.addView(label(
+                        "Status: " + status,
+                        16,BLUE,true
+                    ));
+
+                    page.addView(box);
+
+                    if ("Pending".equalsIgnoreCase(status)) {
+
+                        Button approve = new Button(this);
+
+                        approve.setText("Approve");
+                        approve.setAllCaps(false);
+
+                        approve.setOnClickListener(v ->
+                            setDemoKycStatus(uid,"Approved")
+                        );
+
+                        page.addView(approve);
+
+                        Button reject = new Button(this);
+
+                        reject.setText("Reject");
+                        reject.setAllCaps(false);
+
+                        reject.setOnClickListener(v ->
+                            setDemoKycStatus(uid,"Rejected")
+                        );
+
+                        page.addView(reject);
+                    }
+                }
+            })
+            .addOnFailureListener(e ->
+                toast("KYC loading failed: " + errorMessage(e))
+            );
+
+        btn("Refresh KYC List",this::adminKycReview);
+        btn("Back to Admin",this::admin);
+        btn("Home",this::showHome);
+    }
+
+    // APPROVE / REJECT DEMO KYC
+
+    private void setDemoKycStatus(
+        String uid,
+        String newStatus
+    ) {
+
+        Map<String,Object> update = new HashMap<>();
+
+        update.put("status",newStatus);
+        update.put("reviewedAt",FieldValue.serverTimestamp());
+
+        FirebaseUser reviewer = firebaseAuth.getCurrentUser();
+
+        if (reviewer != null) {
+            update.put("reviewedBy",reviewer.getUid());
+        }
+
+        db.collection("kyc")
+            .document(uid)
+            .update(update)
+            .addOnSuccessListener(v -> {
+
+                toast("Demo KYC " + newStatus);
+
+                adminKycReview();
+            })
+            .addOnFailureListener(e ->
+                toast("Update failed: " + errorMessage(e))
+            );
+    }
+
     private void adminDetail(String name) {
+
         start(name);
 
         note("This is a screen preview only.");
@@ -1106,11 +1392,13 @@ public class MainActivity extends Activity {
     // MEMBER DASHBOARD
 
     private void member() {
+
         start("Member Dashboard");
 
         FirebaseUser user = firebaseAuth.getCurrentUser();
 
         if (user != null) {
+
             note("Name: " + user.getDisplayName());
             note("Email: " + user.getEmail());
             note("Phone: " + user.getPhoneNumber());
@@ -1130,14 +1418,20 @@ public class MainActivity extends Activity {
         tile("Wallet",
             "No funds held in this demo",
             () -> {
+
                 start("Wallet");
+
                 note("Deposits and withdrawals are disabled.");
+
                 btn("Home",this::showHome);
             });
 
         btn("Logout",() -> {
+
             firebaseAuth.signOut();
+
             kycStatus = "Not submitted";
+
             showLogin();
         });
 
@@ -1146,6 +1440,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+
         if (firebaseAuth.getCurrentUser() == null) {
             showLogin();
         } else {
